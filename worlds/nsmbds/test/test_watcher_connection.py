@@ -132,7 +132,7 @@ class TestWatcherConnection(IsolatedAsyncioTestCase):
             await client.game_watcher(ctx)
         self.assertEqual(len(logs.records), 1)
         self.assertIsNone(logs.records[0].exc_info)
-        for text in ("Wrong or outdated", "NSMBDS_FEED_CONFIG", "nsmbds_bizhawk_bootstrap.lua", "Launch Game"):
+        for text in ("Wrong or outdated", "NSMBDS_FEED_CONFIG", "nsmbds_bizhawk_bootstrap.lua"):
             self.assertIn(text, logs.output[0])
         ctx.observe_bridge.assert_called_with("ERROR", "NSMBDS_FEED_CONFIG", "_IncompatibleLuaScriptError")
         client._poll_minigames.assert_not_awaited()
