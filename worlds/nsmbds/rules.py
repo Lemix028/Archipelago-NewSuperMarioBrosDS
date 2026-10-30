@@ -75,9 +75,14 @@ def _requirement_rule(requirement: Requirement) -> Rule:
 
 
 def _mapped_requirement(world: NSMBDSWorld, requirement: Requirement) -> Requirement:
-    """Translate slot-owned route atoms to the checks of loaded course content."""
+    """Translate slot-owned route atoms to loaded course checks and regions."""
     return tuple(
-        tuple(mapped_event_name(world.level_mapping, atom) for atom in alternative)
+        tuple(
+            f"REGION:{world.level_mapping.get(atom[7:], atom[7:])}"
+            if atom.startswith("REGION:")
+            else mapped_event_name(world.level_mapping, atom)
+            for atom in alternative
+        )
         for alternative in requirement
     )
 

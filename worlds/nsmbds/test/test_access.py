@@ -1,5 +1,8 @@
 """Unit tests for NSMBDS item access rules and logic dependencies."""
 
+from unittest.mock import patch
+
+from ..data.level_randomization import IDENTITY_LEVEL_MAPPING
 from ..data.star_coin_gates import STAR_COIN_GATES
 from .bases import NSMBDSTestBase
 
@@ -253,7 +256,7 @@ class TestOptionalRouteLogic(NSMBDSTestBase):
 
     def test_checks_behind_ignored_routes_are_nonprogression(self) -> None:
         progression = self.world.create_item("Desert Pass")
-        for name in ("World 3 Green Toad House Goal", "World 5 Red Toad House Goal"):
+        for name in ("World 3 Green Toad House Goal", "World 2-Castle Secret Exit"):
             location = self.multiworld.get_location(name, self.player)
             self.assertFalse(location.item_rule(progression), name)
 
@@ -293,6 +296,101 @@ class TestDisabledShortcutAccess(NSMBDSTestBase):
         self.assertTrue(self.can_reach_location("World 7-A Goal"))
         location = self.multiworld.get_location("World 7-A Goal", self.player)
         self.assertFalse(location.item_rule(self.world.create_item("Cloud Pass")))
+
+
+class TestWorldFiveRedToadHouseAccess(NSMBDSTestBase):
+    options = {
+        "star_coin_gate_mode": "individual",
+        "tower_castle_keys": True,
+        "secret_exit_shortcut_logic": True,
+        "secret_exit_world_unlock_logic": True,
+        "secret_exit_checks": True,
+    }
+
+    def test_tower_key_and_sign_are_sufficient(self) -> None:
+        self.collect_by_name([
+            "Glacier Pass", "Glacier Tower Key", "Star Coin",
+            "World 5 Red Toad House Gate Pass",
+        ])
+        self.assertTrue(self.can_reach_region(self.world.level_mapping["World 5-Tower"]))
+        self.assertFalse(self.can_reach_location("World 5-Castle Secret Exit"))
+        self.assertTrue(self.can_reach_location("World 5 Red Toad House Goal"))
+
+    def test_castle_shortcut_does_not_replace_tower_key(self) -> None:
+        self.collect_all_but("Glacier Tower Key")
+        self.assertTrue(self.can_reach_location("World 5-Castle Secret Exit"))
+        self.assertFalse(self.can_reach_location("World 5 Red Toad House Goal"))
+
+    def test_sign_requires_its_pass_and_exact_coin_budget(self) -> None:
+        permit = "World 5 Red Toad House Gate Pass"
+        required = self.world.individual_gate_tiers[permit] * self.world.options.star_coin_gate_gap.value
+        self.collect_by_name(["Glacier Pass", "Glacier Tower Key"])
+        self.collect_n_by_name("Star Coin", required)
+        self.assertFalse(self.can_reach_location("World 5 Red Toad House Goal"))
+        self.collect_by_name(permit)
+        self.assertTrue(self.can_reach_location("World 5 Red Toad House Goal"))
+        self.remove(self.get_items_by_name("Star Coin")[:1])
+        self.assertFalse(self.can_reach_location("World 5 Red Toad House Goal"))
+
+
+class TestWorldFiveRedToadHouseWithoutOptionalRoutes(NSMBDSTestBase):
+    options = {
+        "tower_castle_keys": True,
+        "secret_exit_shortcut_logic": False,
+        "secret_exit_world_unlock_logic": False,
+        "secret_exit_checks": False,
+    }
+
+    def test_house_remains_reachable_and_allows_progression(self) -> None:
+        self.collect_by_name(["Glacier Pass", "Glacier Tower Key", "Star Coin"])
+        location = self.multiworld.get_location("World 5 Red Toad House Goal", self.player)
+        self.assertTrue(location.can_reach(self.multiworld.state))
+        self.assertTrue(location.item_rule(self.world.create_item("Desert Pass")))
+
+
+class TestWorldFiveRedToadHouseRandomizedAccess(TestWorldFiveRedToadHouseAccess):
+    options = {**TestWorldFiveRedToadHouseAccess.options, "level_randomization": "global"}
+
+    def setUp(self) -> None:
+        mapping = dict(IDENTITY_LEVEL_MAPPING)
+        mapping["World 5-Tower"], mapping["World 6-Tower 1"] = "World 6-Tower 1", "World 5-Tower"
+        with patch("worlds.nsmbds.generate_level_mapping", return_value=mapping):
+            super().setUp()
+
+    def test_house_route_follows_tower_slot_content(self) -> None:
+        rule = self.multiworld.get_entrance(
+            "World 5 Gate: World 5 Red Toad House -> World 5 Red Toad House", self.player
+        ).access_rule
+        self.assertEqual(set(rule.region_dependencies()), {"World 6-Tower 1"})
+        self.assertEqual(set(rule.location_dependencies()), set())
+        self.collect_by_name([
+            "Glacier Pass", "Glacier Tower Key", "Star Coin",
+            "World 5 Red Toad House Gate Pass",
+        ])
+        self.assertFalse(self.can_reach_region("World 5-Tower"))
+        self.assertTrue(self.can_reach_location("World 5 Red Toad House Goal"))
+
+
+class TestTrackerWorldFiveRedToadHouseAccess(TestWorldFiveRedToadHouseRandomizedAccess):
+    def setUp(self) -> None:
+        super().setUp()
+        if not hasattr(self, "world"):
+            return
+        from .. import NSMBDSWorld
+
+        slot_data = NSMBDSWorld.interpret_slot_data(self.world.fill_slot_data())
+        generate_early = NSMBDSWorld.generate_early
+
+        def restore_seed(world):
+            world.multiworld.re_gen_passthrough = {world.game: slot_data}
+            generate_early(world)
+
+        self.options = {}
+        with patch.object(NSMBDSWorld, "generate_early", restore_seed), patch(
+            "worlds.nsmbds.generate_level_mapping",
+            side_effect=AssertionError("Tracker must restore the seed's mapping"),
+        ):
+            self.world_setup(seed=12345)
 
 
 class TestSplitTowerCastleKeyAccess(NSMBDSTestBase):

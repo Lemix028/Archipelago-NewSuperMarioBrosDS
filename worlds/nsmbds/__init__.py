@@ -16,7 +16,6 @@ from .data.logic_data import (
     ADVANCED_LOCATION_NAMES,
     ALL_SECRET_EXITS,
     CANNON_ROUTE_EXITS,
-    INTER_SECRET_DEPENDENT_REGIONS,
     INTER_WORLD_SECRET_EXITS,
     INTRA_SECRET_DEPENDENT_REGIONS,
     INTRA_WORLD_SECRET_EXITS,
@@ -360,10 +359,6 @@ class NSMBDSWorld(World):
             self.level_mapping.get(region_name, region_name)
             for region_name in INTRA_SECRET_DEPENDENT_REGIONS
         )
-        inter_secret_dependent_regions = frozenset(
-            self.level_mapping.get(region_name, region_name)
-            for region_name in INTER_SECRET_DEPENDENT_REGIONS
-        )
 
         for region_name, location_names in region_locations.items():
             region = created_regions[region_name]
@@ -422,10 +417,7 @@ class NSMBDSWorld(World):
                     )
                     or (
                         not self.options.secret_exit_world_unlock_logic
-                        and (
-                            loc_name in inter_world_secret_exits
-                            or region_name in inter_secret_dependent_regions
-                        )
+                        and loc_name in inter_world_secret_exits
                     )
                     or (
                         not self.options.cannon_route_logic

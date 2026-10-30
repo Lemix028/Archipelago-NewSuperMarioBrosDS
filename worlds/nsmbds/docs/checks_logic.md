@@ -296,7 +296,7 @@ The Archipelago reward is randomized for every color. Houses numbered “1”, �
 
 | House | How to reach it | Own Star Coin sign? |
 |---|---|---|
-| `World 5 Red Toad House` | Use `World 5-Castle Secret Exit` | Yes |
+| `World 5 Red Toad House` | Clear `World 5-2` **OR** Clear `World 5-A`; requires `Glacier Tower Key` if keys are enabled | Yes |
 | `World 5 Orange Toad House` | Clear `World 5-B` | Yes |
 | `World 5 Green Toad House` | Clear `World 5-Ghost House` | Yes |
 
@@ -404,7 +404,7 @@ The table shows the paths each exit opens. A destination may still need its own 
 | `World 5-2 Secret Exit` | World 5-3 | No extra form | Secret Exit Shortcut Logic |
 | `World 5-Ghost House Secret Exit` | Warp Cannon → World 8 | No extra form | Cannon Route Logic |
 | `World 5-B Secret Exit` | World 5-Castle | Shell Mario (Blue Shell) | Secret Exit Shortcut Logic |
-| `World 5-Castle Secret Exit` | Mini castle route → World 7; World 5 Red Toad House | Mini Mario | Secret Exit World Unlock Logic |
+| `World 5-Castle Secret Exit` | Mini castle route → World 7 | Mini Mario | Secret Exit World Unlock Logic |
 | `World 7-Ghost House Secret Exit` | World 7-Tower; World 7 Green Toad House 2 | No extra form | Secret Exit Shortcut Logic |
 | `World 7-4 Secret Exit` | World 7-Castle; World 7 Green Toad House 3 | Mini Mario | Secret Exit Shortcut Logic |
 | `World 7-5 Secret Exit` | World 7-A | No extra form | Secret Exit Shortcut Logic |
@@ -912,6 +912,6 @@ When optional secret-route logic is off, required items are also kept out of the
 - `World 7 Green Toad House 3`
 - `World 7-A`
 
-With **Secret Exit World Unlock Logic** off, the two Mini-Castle Secret Exit checks and World 5 Red Toad House cannot contain required items. With **Cannon Route Logic** off, the five cannon Secret Exit checks cannot contain required items.
+With **Secret Exit World Unlock Logic** off, the two Mini-Castle Secret Exit checks cannot contain required items. With **Cannon Route Logic** off, the five cannon Secret Exit checks cannot contain required items.
 
 These settings work together. Allowing required items in Advanced Locations does not override a block or secret-route restriction.

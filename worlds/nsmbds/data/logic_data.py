@@ -132,7 +132,8 @@ TOAD_HOUSE_ENTRY_REQUIREMENTS: dict[str, Requirement] = {
     "World 4 Orange Toad House": any_of("World 4-A Goal", "World 4-4 Goal"),
     "World 4 Green Toad House 2": one("World 4-Ghost House Goal"),
     "World 4 Red Toad House 2": one("World 4-5 Goal"),
-    "World 5 Red Toad House": one("World 5-Castle Secret Exit"),
+    # Sign 14 branches directly from the Tower node, before course completion.
+    "World 5 Red Toad House": one("REGION:World 5-Tower"),
     "World 5 Orange Toad House": one("World 5-B Goal"),
     "World 5 Green Toad House": one("World 5-Ghost House Goal"),
     "World 6 Red Toad House 1": one("REGION:World 6 Gate: World 6-A"),
@@ -167,9 +168,6 @@ INTER_WORLD_SECRET_EXITS = frozenset({
     "World 5-Castle Secret Exit",
 })
 
-INTER_SECRET_DEPENDENT_REGIONS = frozenset({
-    "World 5 Red Toad House",
-})
 
 ALL_SECRET_EXITS = frozenset(
     atom
