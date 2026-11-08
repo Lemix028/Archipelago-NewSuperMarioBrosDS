@@ -323,7 +323,8 @@ def _static_blocksanity_definition(spec: tuple) -> BlocksanityDefinition:
         runtime_y,
         object_id,
     ) = spec
-    source_course = stable_key.split("course/", 1)[1].split("_bgdat.bin", 1)[0]
+    # Sources may come from the background or a reviewed course sprite.
+    source_course = stable_key.split("course/", 1)[1].split(".bin", 1)[0].removesuffix("_bgdat")
     world_index = _COURSE_PREFIX_TO_WORLD_INDEX[source_course[0]]
     course_number = int(source_course[1:3])
     stage_name = FULL_LEVEL_CATALOG[f"World {world_index + 1}"][course_number - 1]

@@ -2,7 +2,7 @@
 
 Every check is listed here with the exact name used by the client and tracker. Use the [Checks & Logic Guide](checks_logic.md) to find its level entrance, map route, signs, and Keys.
 
-There are **1,618 possible checks** with every category and the World 6-2 bonus room enabled. Your game may use fewer: Toad Houses and Red Coin Challenges are on by default; Secret Exits, 1-Up Blocks, Blocksanity, and the bonus room are optional.
+There are **1,619 possible checks** with every category and the World 6-2 bonus room enabled. Your game may use fewer: Toad Houses and Red Coin Challenges are on by default; Secret Exits, 1-Up Blocks, Blocksanity, and the bonus room are optional.
 
 ## How to use this list
 
@@ -25,7 +25,7 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 | Boss | 9 |
 | Toad House | 34 |
 | 1-Up Block | 51 |
-| Blocksanity | 1156 |
+| Blocksanity | 1157 |
 
 ## World 1
 
@@ -1511,7 +1511,7 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 ## World 8
 
 <details>
-<summary>Show all 209 possible checks in World 8</summary>
+<summary>Show all 210 possible checks in World 8</summary>
 
 | Check name | Type | Extra form | Advanced? |
 |---|---|---|---|
@@ -1656,6 +1656,7 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 | `World 8-7 Blocksanity Block 6` | Blocksanity | No extra form | - |
 | `World 8-7 Blocksanity Block 7` | Blocksanity | No extra form | - |
 | `World 8-7 Blocksanity Block 8` | Blocksanity | No extra form | - |
+| `World 8-7 Blocksanity Block 9` | Blocksanity | No extra form | - |
 | `World 8-8 Blocksanity Block 1` | Blocksanity | No extra form | - |
 | `World 8-8 Blocksanity Block 2` | Blocksanity | No extra form | - |
 | `World 8-8 Blocksanity Block 3` | Blocksanity | No extra form | - |
@@ -3318,13 +3319,14 @@ These details are optional and are intended for tracker maintenance, mapping, an
 | `World 8-6 Blocksanity Block 3` | `0xE543B3` | Area 162; X 13, Y 145 |
 | `World 8-6 Blocksanity Block 4` | `0xE543B5` | Area 162; X 14, Y 111 |
 | `World 8-7 Blocksanity Block 1` | `0xE543B7` | Area 164; X 22, Y 37 |
-| `World 8-7 Blocksanity Block 2` | `0xE543B9` | Area 164; X 115, Y 41 |
-| `World 8-7 Blocksanity Block 3` | `0xE543B8` | Area 164; X 118, Y 37 |
-| `World 8-7 Blocksanity Block 4` | `0xE543BD` | Area 164; X 140, Y 39 |
-| `World 8-7 Blocksanity Block 5` | `0xE543BC` | Area 164; X 141, Y 39 |
-| `World 8-7 Blocksanity Block 6` | `0xE543BB` | Area 164; X 143, Y 39 |
-| `World 8-7 Blocksanity Block 7` | `0xE543BA` | Area 164; X 144, Y 39 |
-| `World 8-7 Blocksanity Block 8` | `0xE543BE` | Area 164; X 182, Y 42 |
+| `World 8-7 Blocksanity Block 2` | `0xE5407B` | Area 164; X 46, Y 41 |
+| `World 8-7 Blocksanity Block 3` | `0xE543B9` | Area 164; X 115, Y 41 |
+| `World 8-7 Blocksanity Block 4` | `0xE543B8` | Area 164; X 118, Y 37 |
+| `World 8-7 Blocksanity Block 5` | `0xE543BD` | Area 164; X 140, Y 39 |
+| `World 8-7 Blocksanity Block 6` | `0xE543BC` | Area 164; X 141, Y 39 |
+| `World 8-7 Blocksanity Block 7` | `0xE543BB` | Area 164; X 143, Y 39 |
+| `World 8-7 Blocksanity Block 8` | `0xE543BA` | Area 164; X 144, Y 39 |
+| `World 8-7 Blocksanity Block 9` | `0xE543BE` | Area 164; X 182, Y 42 |
 | `World 8-8 Blocksanity Block 1` | `0xE543C0` | Area 165; X 36, Y 25 |
 | `World 8-8 Blocksanity Block 2` | `0xE543C1` | Area 165; X 37, Y 25 |
 | `World 8-8 Blocksanity Block 3` | `0xE543C2` | Area 165; X 44, Y 25 |

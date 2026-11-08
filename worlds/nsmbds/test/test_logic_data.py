@@ -28,6 +28,30 @@ from ..regions import REGION_LIST, REGION_LOCATIONS
 
 
 class TestLogicCatalog(unittest.TestCase):
+    def test_world_eight_seven_hidden_coin_block_is_second(self) -> None:
+        blocks = [spec for spec in BLOCKSANITY_SPECS if spec[3] == "World 8-7"]
+        self.assertEqual(
+            [(spec[2], spec[8], spec[9], spec[10]) for spec in blocks],
+            [
+                (f"World 8-7 Blocksanity Block {number}", x, y, object_id)
+                for number, (x, y, object_id) in enumerate((
+                    (22, -38, 30), (46, -42, 73), (115, -42, 37),
+                    (118, -38, 30), (140, -40, 48), (141, -40, 37),
+                    (143, -40, 31), (144, -40, 48), (182, -43, 49),
+                ), start=1)
+            ],
+        )
+        self.assertEqual(blocks[1][1], "course/H07_1.bin@block7+0x02E8:cell:1")
+        for spec in blocks:
+            self.assertEqual(
+                RUNTIME_BLOCK_TO_BLOCKSANITY_LOCATION_NAME[spec[5:10]], spec[2],
+            )
+        # Inserting the hidden source must preserve the existing blocks' AP IDs.
+        self.assertEqual(
+            [spec[4] for spec in blocks if spec[10] != 73],
+            [17335, 17337, 17336, 17341, 17340, 17339, 17338, 17342],
+        )
+
     def test_world_two_five_inaccessible_bricks_keep_other_ids_stable(self) -> None:
         excluded = {"World 2-5 Blocksanity Block 16", "World 2-5 Blocksanity Block 19"}
         self.assertTrue(excluded.isdisjoint(LOCATION_TABLE))

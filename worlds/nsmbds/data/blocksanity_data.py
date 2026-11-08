@@ -3,7 +3,7 @@
 # Block names are renumbered per stage in physical order: area -> X -> editor Y.
 
 BLOCKSANITY_LOCATION_ID_START_OFFSET = 0x4000
-BLOCKSANITY_STATIC_COUNT = 1020
+BLOCKSANITY_STATIC_COUNT = 1021
 BLOCKSANITY_STATIC_ID_SPAN = 1026
 
 # stable_uid, stable_key, location_name, stage_name, location_id_offset,
@@ -955,13 +955,14 @@ BLOCKSANITY_SPECS = (
     ('83bdaf8e23e0a1d5', 'course/H06_1_bgdat.bin@bgdat+0x00BE:cell:1', 'World 8-6 Blocksanity Block 3', 'World 8-6', 17331, 7, 6, 162, 13, -146, 30),
     ('cc64f9a16e2a0b6a', 'course/H06_1_bgdat.bin@bgdat+0x0438:cell:1', 'World 8-6 Blocksanity Block 4', 'World 8-6', 17333, 7, 6, 162, 14, -112, 48),
     ('e49c75b951f832b3', 'course/H07_1_bgdat.bin@bgdat+0x00A0:cell:1', 'World 8-7 Blocksanity Block 1', 'World 8-7', 17335, 7, 7, 164, 22, -38, 30),
-    ('8fe0463023aced32', 'course/H07_1_bgdat.bin@bgdat+0x01D6:cell:1', 'World 8-7 Blocksanity Block 2', 'World 8-7', 17337, 7, 7, 164, 115, -42, 37),
-    ('02a3de23e4ee6f49', 'course/H07_1_bgdat.bin@bgdat+0x01CC:cell:1', 'World 8-7 Blocksanity Block 3', 'World 8-7', 17336, 7, 7, 164, 118, -38, 30),
-    ('e827b8a11c50b37c', 'course/H07_1_bgdat.bin@bgdat+0x0B04:cell:1', 'World 8-7 Blocksanity Block 4', 'World 8-7', 17341, 7, 7, 164, 140, -40, 48),
-    ('83164baf5b3ed91e', 'course/H07_1_bgdat.bin@bgdat+0x055A:cell:1', 'World 8-7 Blocksanity Block 5', 'World 8-7', 17340, 7, 7, 164, 141, -40, 37),
-    ('f7d4ea7bbf13c0b7', 'course/H07_1_bgdat.bin@bgdat+0x0550:cell:1', 'World 8-7 Blocksanity Block 6', 'World 8-7', 17339, 7, 7, 164, 143, -40, 31),
-    ('521efb03e437ee62', 'course/H07_1_bgdat.bin@bgdat+0x044C:cell:1', 'World 8-7 Blocksanity Block 7', 'World 8-7', 17338, 7, 7, 164, 144, -40, 48),
-    ('412d0ed622312c49', 'course/H07_1_bgdat.bin@bgdat+0x0668:cell:1', 'World 8-7 Blocksanity Block 8', 'World 8-7', 17342, 7, 7, 164, 182, -43, 49),
+    ('84c22766abf8aa62', 'course/H07_1.bin@block7+0x02E8:cell:1', 'World 8-7 Blocksanity Block 2', 'World 8-7', 16507, 7, 7, 164, 46, -42, 73),
+    ('8fe0463023aced32', 'course/H07_1_bgdat.bin@bgdat+0x01D6:cell:1', 'World 8-7 Blocksanity Block 3', 'World 8-7', 17337, 7, 7, 164, 115, -42, 37),
+    ('02a3de23e4ee6f49', 'course/H07_1_bgdat.bin@bgdat+0x01CC:cell:1', 'World 8-7 Blocksanity Block 4', 'World 8-7', 17336, 7, 7, 164, 118, -38, 30),
+    ('e827b8a11c50b37c', 'course/H07_1_bgdat.bin@bgdat+0x0B04:cell:1', 'World 8-7 Blocksanity Block 5', 'World 8-7', 17341, 7, 7, 164, 140, -40, 48),
+    ('83164baf5b3ed91e', 'course/H07_1_bgdat.bin@bgdat+0x055A:cell:1', 'World 8-7 Blocksanity Block 6', 'World 8-7', 17340, 7, 7, 164, 141, -40, 37),
+    ('f7d4ea7bbf13c0b7', 'course/H07_1_bgdat.bin@bgdat+0x0550:cell:1', 'World 8-7 Blocksanity Block 7', 'World 8-7', 17339, 7, 7, 164, 143, -40, 31),
+    ('521efb03e437ee62', 'course/H07_1_bgdat.bin@bgdat+0x044C:cell:1', 'World 8-7 Blocksanity Block 8', 'World 8-7', 17338, 7, 7, 164, 144, -40, 48),
+    ('412d0ed622312c49', 'course/H07_1_bgdat.bin@bgdat+0x0668:cell:1', 'World 8-7 Blocksanity Block 9', 'World 8-7', 17342, 7, 7, 164, 182, -43, 49),
     ('1acd28f6c39739e9', 'course/H08_1_bgdat.bin@bgdat+0x008C:cell:1', 'World 8-8 Blocksanity Block 1', 'World 8-8', 17344, 7, 8, 165, 36, -26, 48),
     ('a708e124af8dce86', 'course/H08_1_bgdat.bin@bgdat+0x008C:cell:2', 'World 8-8 Blocksanity Block 2', 'World 8-8', 17345, 7, 8, 165, 37, -26, 48),
     ('d1e3282dc6cd2834', 'course/H08_1_bgdat.bin@bgdat+0x00A0:cell:1', 'World 8-8 Blocksanity Block 3', 'World 8-8', 17346, 7, 8, 165, 44, -26, 30),
