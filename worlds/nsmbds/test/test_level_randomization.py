@@ -569,6 +569,42 @@ class TestRandomizedRouteRequirements(NSMBDSTestBase):
                          ["World 6-2"])
 
 
+class TestShuffledToadHouse(NSMBDSTestBase):
+    options = {
+        "level_randomization": "global",
+        "secret_exit_checks": True,
+        "tower_castle_keys": True,
+        "license_mini_mushroom": True,
+        "star_coin_gate_mode": "individual",
+        "toad_house_checks": True,
+    }
+
+    def setUp(self) -> None:
+        mapping = dict(IDENTITY_LEVEL_MAPPING)
+        first, second = "World 6-B", "World 6-5"
+        mapping[first], mapping[second] = mapping[second], mapping[first]
+        with patch("worlds.nsmbds.generate_level_mapping", return_value=mapping):
+            super().setUp()
+
+    def test_green_house_follows_the_six_b_sign_and_shuffled_course(self) -> None:
+        house = "World 6 Green Toad House 2 Goal"
+        shuffled_goal = "World 6-5 Goal"
+        permit = "World 6-B Gate Pass"
+        coins = self.world.individual_gate_tiers[permit] * self.world.options.star_coin_gate_gap.value
+        self.collect_by_name(["Mountain Pass", "Mountain Tower 1 Key", "Mountain Tower 2 Key"])
+        self.collect_n_by_name("Star Coin", coins - 1)
+        self.collect_by_name("World 6 Red Toad House 2 Gate Pass")
+        self.assertTrue(self.can_reach_location("World 6-B Goal"))  # Loaded at the ungated 6-5 slot.
+        self.assertFalse(self.can_reach_location(shuffled_goal))
+        self.assertFalse(self.can_reach_location(house))
+        self.collect_by_name(permit)
+        self.assertFalse(self.can_reach_location(house))
+        self.collect_by_name("Star Coin")
+        self.remove_by_name("World 6 Red Toad House 2 Gate Pass")
+        self.assertTrue(self.can_reach_location(shuffled_goal))
+        self.assertTrue(self.can_reach_location(house))
+
+
 class TestMiniExitInTowerSlot(NSMBDSTestBase):
     options = {
         "level_randomization": "global",

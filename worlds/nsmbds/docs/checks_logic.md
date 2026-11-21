@@ -308,7 +308,7 @@ The Archipelago reward is randomized for every color. Houses numbered “1”, �
 | `World 6 Green Toad House 1` | Clear `World 6-1` | Yes |
 | `World 6 Orange Toad House` | Clear `World 6-Tower 1` | Yes |
 | `World 6 Red Toad House 2` | Clear `World 6-3` | Yes |
-| `World 6 Green Toad House 2` | Clear `World 6-Tower 2` **AND** Unlock the sign to `World 6 Red Toad House 2` | - |
+| `World 6 Green Toad House 2` | Open the sign to `World 6-B` and clear the course at that entrance | - |
 
 ### World 7 houses
 

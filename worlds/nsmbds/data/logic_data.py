@@ -140,10 +140,7 @@ TOAD_HOUSE_ENTRY_REQUIREMENTS: dict[str, Requirement] = {
     "World 6 Green Toad House 1": one("World 6-1 Goal"),
     "World 6 Orange Toad House": one("World 6-Tower 1 Goal"),
     "World 6 Red Toad House 2": one("World 6-3 Goal"),
-    "World 6 Green Toad House 2": one(
-        "World 6-Tower 2 Goal",
-        "REGION:World 6 Gate: World 6 Red Toad House 2",
-    ),
+    "World 6 Green Toad House 2": one("World 6-B Goal"),
     "World 7 Orange Toad House": one(),
     "World 7 Red Toad House": one("World 7-Ghost House Goal"),
     "World 7 Green Toad House 1": one("World 7-2 Goal"),
