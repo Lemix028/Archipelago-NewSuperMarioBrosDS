@@ -31,6 +31,8 @@ from ...locations import (
     RUNTIME_BLOCK_TO_ONE_UP_LOCATION_NAME,
     RUNTIME_MOVING_BLOCK_TO_BLOCKSANITY_LOCATION_NAME,
     RUNTIME_MOVING_BLOCK_TO_ONE_UP_LOCATION_NAME,
+    RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME,
+    RUNTIME_ROTATED_BLOCK_TO_LEGACY_LOCATION,
     runtime_content_course_candidates,
 )
 
@@ -144,6 +146,16 @@ class BlockCheckTrackingMixin:
 
         location_id = LOCATION_TABLE[location_name]
         category = "Blocksanity" if location_id in BLOCKSANITY_LOCATION_IDS else "1-Up Block"
+        # Bowser's Castle stays in its vanilla slot even with level shuffle.
+        # A running seed may still have assigned a reward to each orientation.
+        legacy_location = RUNTIME_ROTATED_BLOCK_TO_LEGACY_LOCATION.get(runtime_key)
+        if (
+            event_type[0] != AP_EVENT_TYPE_MOVING_BLOCK_OPEN
+            and legacy_location is not None
+            and legacy_location[1] in self._active_locations
+        ):
+            location_name, location_id = legacy_location
+
         if location_id in self._sent_locations:
             logger.debug("Ignored already checked %s: %s.", category, location_name)
             await self._acknowledge_block_event(ctx, sequence_value, guarded_write)
@@ -206,6 +218,8 @@ class BlockCheckTrackingMixin:
             return next(iter(nearest_names)) if len(nearest_names) == 1 else None
 
         location_name = RUNTIME_BLOCK_TO_BLOCKSANITY_LOCATION_NAME.get(runtime_key)
+        if location_name is None:
+            location_name = RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME.get(runtime_key)
         if location_name is None:
             location_name = RUNTIME_BLOCK_TO_ONE_UP_LOCATION_NAME.get(runtime_key)
         if location_name is not None:

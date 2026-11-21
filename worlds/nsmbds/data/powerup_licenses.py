@@ -42,6 +42,7 @@ LARGE_MARIO_LOCATIONS = (
     "World 7-3 Star Coin 3", "World 7-6 Star Coin 1", "World 7-6 Secret Exit",
     "World 8-6 Star Coin 2",
     "World 1-2 Blocksanity Block 7", "World 1-2 Blocksanity Block 8",
+    "World 1-4 Blocksanity Block 29", "World 1-4 Blocksanity Block 30",
     "World 2-5 Blocksanity Block 4", "World 2-5 Blocksanity Block 5",
     "World 2-5 Blocksanity Block 7", "World 4-5 Blocksanity Block 37",
     "World 5-2 Blocksanity Block 1", "World 5-4 Blocksanity Block 2",

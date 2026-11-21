@@ -347,12 +347,26 @@ def _static_blocksanity_definition(spec: tuple) -> BlocksanityDefinition:
 
 # The two bottom inner bricks in W2-5's first Star Coin stack cannot be
 # activated: hitting the surrounding coin bricks leaves solid used blocks.
-# Keep their source records and reserved IDs in the generated catalog so
-# excluding them does not renumber the other checks or moving-block IDs.
 _UNREACHABLE_STATIC_BLOCK_KEYS = frozenset({
     "course/B05_1_bgdat.bin@bgdat+0x0014:cell:3",
     "course/B05_1_bgdat.bin@bgdat+0x0014:cell:4",
 })
+# Each 32-tile-wide rotated room copy sits immediately right of its playable
+# room. Map its source to the original block number. The brick at copy X=43
+# is shifted two tiles from the exact rotation of the original Block 3.
+# Keep the copy records and their reserved IDs in the generated catalog.
+_BOWSER_CASTLE_ROTATED_BLOCKS = {
+    "course/H12_1_bgdat.bin@bgdat+0x038E:cell:1": 4,
+    "course/H12_1_bgdat.bin@bgdat+0x00DC:cell:1": 16,
+    "course/H12_1_bgdat.bin@bgdat+0x05FA:cell:1": 18,
+    "course/H12_1_bgdat.bin@bgdat+0x0604:cell:1": 17,
+    "course/H12_1_bgdat.bin@bgdat+0x062C:cell:1": 14,
+    "course/H12_1_bgdat.bin@bgdat+0x08FC:cell:1": 6,
+    "course/H12_1_bgdat.bin@bgdat+0x09E2:cell:1": 3,
+    "course/H12_1_bgdat.bin@bgdat+0x09E2:cell:2": 5,
+    "course/H12_1_bgdat.bin@bgdat+0x0B90:cell:1": 2,
+    "course/H12_1_bgdat.bin@bgdat+0x0B9A:cell:1": 1,
+}
 _static_blocksanity_catalog = tuple(
     _static_blocksanity_definition(spec) for spec in BLOCKSANITY_SPECS
 )
@@ -365,6 +379,7 @@ if len({definition.stable_uid for definition in _static_blocksanity_catalog}) !=
 STATIC_BLOCKSANITY_DEFINITIONS = tuple(
     definition for definition in _static_blocksanity_catalog
     if definition.stable_key not in _UNREACHABLE_STATIC_BLOCK_KEYS
+    and definition.stable_key not in _BOWSER_CASTLE_ROTATED_BLOCKS
 )
 
 _moving_blocksanity_counts: dict[str, int] = defaultdict(int)
@@ -878,6 +893,36 @@ RUNTIME_BLOCK_TO_BLOCKSANITY_LOCATION_NAME = {
 }
 if len(RUNTIME_BLOCK_TO_BLOCKSANITY_LOCATION_NAME) != len(STATIC_BLOCKSANITY_DEFINITIONS):
     raise ValueError("The A2DE Blocksanity catalog has duplicate runtime block keys.")
+
+_rotated_block_sources = {
+    (
+        definition.world_index,
+        definition.runtime_level,
+        definition.runtime_area,
+        definition.runtime_x - 32,
+        definition.runtime_y,
+    ): definition
+    for definition in _static_blocksanity_catalog
+    if definition.stable_key in _BOWSER_CASTLE_ROTATED_BLOCKS
+}
+RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME = {
+    key: f"{definition.stage_name} Blocksanity Block {_BOWSER_CASTLE_ROTATED_BLOCKS[definition.stable_key]}"
+    for key, definition in _rotated_block_sources.items()
+}
+RUNTIME_ROTATED_BLOCK_TO_LEGACY_LOCATION = {
+    key: (definition.name, BASE_ID + definition.location_id_offset)
+    for key, definition in _rotated_block_sources.items()
+}
+if (
+    len(RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME) != len(_BOWSER_CASTLE_ROTATED_BLOCKS)
+    or not RUNTIME_BLOCK_TO_BLOCKSANITY_LOCATION_NAME.keys().isdisjoint(
+        RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME
+    )
+    or not BLOCKSANITY_LOCATION_NAMES.issuperset(
+        RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME.values()
+    )
+):
+    raise ValueError("The Bowser's Castle rotated room blocks have invalid runtime mappings.")
 WORLD_TILE_TO_ONE_UP_LOCATION_NAME = {
     (definition.world_index, definition.runtime_x, definition.runtime_y): definition.name
     for definition in STATIC_ONE_UP_BLOCK_DEFINITIONS
