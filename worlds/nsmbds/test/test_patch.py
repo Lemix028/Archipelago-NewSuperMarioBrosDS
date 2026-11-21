@@ -178,6 +178,7 @@ class TestProcedurePatch(NSMBDSTestBase):
                     ["apply_music_randomization", ["nsmbds_patch_config.json"]],
                     ["apply_secondary_screen_backgrounds", ["nsmbds_patch_config.json"]],
                     ["apply_player_palettes", ["nsmbds_patch_config.json"]],
+                    ["apply_title_logo", []],
                     ["verify_native_patch_marker", []],
                 ],
             )

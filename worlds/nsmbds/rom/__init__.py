@@ -22,6 +22,7 @@ from .minigames import patch_minigames_from_json
 from .palette import patch_player_palettes_from_json
 from .secondary_screen import patch_secondary_screen_backgrounds_from_json
 from .star_coin_gates import patch_star_coin_gates_from_json
+from .title_logo import patch_title_logo
 
 if TYPE_CHECKING:
     from .. import NSMBDSWorld
@@ -144,6 +145,11 @@ class NSMBDSPatchExtension(APPatchExtension):
     result_file_ending = ".nds"
 
     @staticmethod
+    def apply_title_logo(caller: APProcedurePatch, rom: bytes) -> bytes:
+        """Replace the small copyright graphic with the Archipelago footer."""
+        return patch_title_logo(rom)
+
+    @staticmethod
     def apply_minigames(caller: APProcedurePatch, rom: bytes, config_file: str) -> bytes:
         return patch_minigames_from_json(rom, caller.get_file(config_file))
 
@@ -211,6 +217,7 @@ class NSMBDSProcedurePatch(APProcedurePatch, APTokenMixin):
         ("apply_music_randomization", ["nsmbds_patch_config.json"]),
         ("apply_secondary_screen_backgrounds", ["nsmbds_patch_config.json"]),
         ("apply_player_palettes", ["nsmbds_patch_config.json"]),
+        ("apply_title_logo", []),
         ("verify_native_patch_marker", []),
     ]
 
