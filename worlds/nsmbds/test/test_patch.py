@@ -172,6 +172,7 @@ class TestProcedurePatch(NSMBDSTestBase):
                 [
                     ["apply_bsdiff4", ["native_hooks.bsdiff4"]],
                     ["apply_tokens", ["token_data.bin"]],
+                    ["apply_minigames", ["nsmbds_patch_config.json"]],
                     ["apply_star_coin_gates", ["nsmbds_patch_config.json"]],
                     ["apply_level_randomization", ["nsmbds_patch_config.json"]],
                     ["apply_music_randomization", ["nsmbds_patch_config.json"]],

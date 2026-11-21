@@ -14,7 +14,7 @@ from keystone import KS_ARCH_ARM, KS_MODE_ARM, Ks
 
 SOURCE_ROOT = Path(__file__).resolve().parent
 HOOK_CAVE = 0x02000B84
-HOOK_CAVE_END = 0x02001000
+HOOK_CAVE_END = 0x02000EC0  # Minigame's seed control block starts here.
 
 
 def assemble() -> bytes:

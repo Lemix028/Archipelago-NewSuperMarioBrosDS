@@ -26,6 +26,7 @@ from ....locations import (
     BOSS_LOCATION_IDS,
     BOSS_LOCATION_NAMES,
     LOCATION_TABLE,
+    MINIGAME_LOCATION_IDS,
     ONE_UP_BLOCK_LOCATION_IDS,
     RED_COIN_LOCATION_IDS,
 )
@@ -177,6 +178,8 @@ def _bizhawk_status(ctx: Any) -> str:
 
 
 def _location_category(name: str, location_id: int) -> str:
+    if location_id in MINIGAME_LOCATION_IDS:
+        return "Minigames"
     if location_id in BOSS_LOCATION_IDS:
         return "Bosses"
     if location_id in RED_COIN_LOCATION_IDS:
@@ -303,6 +306,7 @@ def build_tracker_snapshot(ctx: Any) -> TrackerSnapshot:
     )
 
     category_order = (
+        "Minigames",
         "Bosses",
         "Level Goals",
         "Star Coins",

@@ -6,6 +6,7 @@ All items that can appear in the Archipelago multiworld item pool.
 from BaseClasses import Item, ItemClassification
 
 from .data.star_coin_gates import STAR_COIN_GATES
+from .data.minigames import MINIGAMES, MINIGAME_ITEM_OFFSET
 
 # Base ID for all NSMBDS items and locations.
 BASE_ID = 0xE50000
@@ -123,6 +124,12 @@ ITEM_TABLE: dict[str, tuple[int, ItemClassification]] = {
     # The progressive item and first four individual IDs remain stable.
     "Progressive Gate Pass": (BASE_ID + 0x50, ItemClassification.progression),
 }
+
+# Optional Minigame access items keep permanent IDs independent of selection.
+ITEM_TABLE.update({
+    game.item_name: (BASE_ID + MINIGAME_ITEM_OFFSET + index, ItemClassification.progression)
+    for index, game in enumerate(MINIGAMES)
+})
 
 LOCAL_BLOCKSANITY_FILLER_ITEMS: tuple[str, ...] = (
     "1-Up Mushroom",

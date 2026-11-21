@@ -236,6 +236,7 @@ class DeathLinkMixin:
                     (ADDR_STAGE_EXIT_FLAGS, 4, MEMORY_DOMAIN),
                     (ADDR_STAGE_FREEZE_FLAG, 1, MEMORY_DOMAIN),
                     (ADDR_STAGE_MENU_OPEN, 1, MEMORY_DOMAIN),
+                    (0x85990, 4, MEMORY_DOMAIN),
                 ],
             )
         except (RequestFailedError, NotConnectedError):
@@ -243,8 +244,13 @@ class DeathLinkMixin:
         except Exception:
             logger.exception("Failed to read NSMBDS Death Link state.")
             return None
-        if len(result) != 10 or [len(value) for value in result] != [1, 4, 1, 1, 1, 1, 1, 4, 1, 1]:
+        if len(result) != 11 or [len(value) for value in result] != [1, 4, 1, 1, 1, 1, 1, 4, 1, 1, 4]:
             logger.warning("Received invalid NSMBDS Death Link state data.")
+            return None
+        if bytes(result[10]) != b'\0\0\0\0':
+            # Mode and death fields belong to one emulator-frame snapshot.
+            # A mode switch after the watcher's initial poll is not a death.
+            self._last_lives = self._last_timer = None
             return None
         return (
             result[0][0],

@@ -5,9 +5,10 @@ Player-facing settings exposed in the Archipelago YAML configuration file.
 
 from dataclasses import dataclass
 
-from Options import Choice, DeathLink, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, OptionDict, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
 
 from .locations import ACTIVE_STAR_COIN_COUNT
+from .data.minigames import MINIGAME_KEYS, CHECK_TYPES, DIFFICULTIES
 from .data.powerup_licenses import (
     FIRE_FLOWER_LICENSE,
     MUSHROOM_LICENSE,
@@ -51,6 +52,91 @@ class RequiredStarCoins(Range):
     range_start = 30
     range_end   = ACTIVE_STAR_COIN_COUNT
     default     = 80
+
+# =============================================================================
+# 1.1 MINIGAMES CHECK OPTIONS
+# =============================================================================
+
+class Minigames(Toggle):
+    """Add optional checks to selected single-player minigames."""
+    display_name = "Minigames"
+
+
+class MinigamePasses(DefaultOnToggle):
+    """Lock each selected minigame behind its own Minigame Pass.
+
+    Turn this off to start with the games unlocked and leave the Passes out of the item pool.
+    """
+    display_name = "Minigame Passes"
+
+
+class MinigameSelection(OptionSet):
+    """Select the supported singleplayer minigames"""
+    display_name = "Minigame Selection"
+    valid_keys = MINIGAME_KEYS
+    default = MINIGAME_KEYS
+
+
+class MinigameChecks(OptionSet):
+    """Choose tasks independently: entry (a first success), performance (one good run/visit),
+    collection (progress across completed attempts). All three give 54 checks with all 18 games.
+    Each selected type adds one check per selected game.
+    """
+    display_name = "Minigame Checks"
+    valid_keys = frozenset(CHECK_TYPES)
+    default = frozenset(CHECK_TYPES)
+
+
+class MinigameDifficulty(Choice):
+    """Performance targets with distinct levels for every game.
+
+    easy: A quick success while learning the controls.
+    normal: A moderate challenge with some practice.
+    hard: A demanding result requiring a strong run or more card-game wins.
+    randomized: Randomized difficulty.
+    """
+    display_name = "Minigame Difficulty"
+    option_easy = 0
+    option_normal = 1
+    option_hard = 2
+    option_randomized = 3
+    default = 1
+
+
+class MinigameDifficultyPool(OptionSet):
+    """Allowed per-game difficulties when Minigame Difficulty is randomized.
+    """
+    display_name = "Minigame Difficulty Pool"
+    valid_keys = frozenset(DIFFICULTIES)
+    default = valid_keys
+
+
+class MinigameCollectionLength(Choice):
+    """Collection targets: short, normal or long."""
+    display_name = "Minigame Collection Length"
+    option_short = 0
+    option_normal = 1
+    option_long = 2
+    default = 0
+
+
+class MinigameDifficultyOverrides(OptionDict):
+    """Optional per-game Performance difficulty, e.g. {snowball_slalom: easy, wanted: hard}.
+    Use game keys from minigame_selection and values easy, normal or hard.
+    Overrides for supported games outside the selection are harmless.
+    In randomized mode an override wins over the pool, including difficulties outside it.
+    """
+    display_name = "Minigame Difficulty Overrides"
+    valid_keys = MINIGAME_KEYS
+
+
+class MinigameItemPlacement(Choice):
+    """Choose whether minigame check rewards may contain progression items."""
+    display_name = "Minigame Item Placement"
+    option_excluded = ITEM_PLACEMENT_EXCLUDED
+    option_progression = ITEM_PLACEMENT_PROGRESSION
+    option_non_progression = ITEM_PLACEMENT_NON_PROGRESSION
+    default = ITEM_PLACEMENT_PROGRESSION
 
 
 class RedCoinChecks(Toggle):
@@ -643,9 +729,20 @@ class MusicRandomization(Choice):
 
 @dataclass
 class NSMBDSOptions(PerGameCommonOptions):
-    # Goal & Location Checks
+    # Goal
     goal:                                 Goal
     required_star_coins:                  RequiredStarCoins
+    # Minigames
+    minigames:                           Minigames
+    minigame_passes:                     MinigamePasses
+    minigame_selection:                  MinigameSelection
+    minigame_checks:                     MinigameChecks
+    minigame_difficulty:                 MinigameDifficulty
+    minigame_difficulty_pool:            MinigameDifficultyPool
+    minigame_collection_length:          MinigameCollectionLength
+    minigame_difficulty_overrides:       MinigameDifficultyOverrides
+    minigame_item_placement:              MinigameItemPlacement
+    # Story Location Checks
     red_coin_checks:                      RedCoinChecks
     one_up_block_checks:                  OneUpBlockChecks
     one_up_block_item_placement:         OneUpBlockItemPlacement
@@ -749,6 +846,10 @@ NSMBDS_OPTION_GROUPS = [
         DeathLinkRandomEffects,
         DeathLinkTriggersOnInsuredDeath,
     ]),
+    OptionGroup("Minigames", [
+        Minigames, MinigamePasses, MinigameSelection, MinigameChecks, MinigameDifficulty,
+        MinigameDifficultyPool, MinigameCollectionLength,
+        MinigameDifficultyOverrides, MinigameItemPlacement]),
     OptionGroup("Cosmetics", [
         MarioPalette,
         LuigiPalette,

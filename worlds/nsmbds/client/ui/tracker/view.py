@@ -23,6 +23,7 @@ from kivymd.uix.scrollview import MDScrollView
 from kivymd.uix.tooltip import MDTooltipPlain
 
 from .state import InventoryEntry, ProgressCount, TrackerSnapshot, build_tracker_snapshot
+from .minigames import NSMBDSMinigamePanel
 from ....version import DISPLAY_VERSION
 from ....items import ITEM_TABLE
 from ...launcher import (
@@ -289,7 +290,7 @@ class NSMBDSTrackerPanel(MDScrollView):
             self.content.add_widget(_compact_label("Finishing a pocket delivery…"))
         elif snapshot.selected_powerup:
             self.content.add_widget(_compact_label(
-                f"Selected for pocket: [b]{escape_markup(snapshot.selected_powerup)} ×1[/b] — delivered when empty."
+                f"Selected for pocket: [b]{escape_markup(snapshot.selected_powerup)} ×1[/b] - delivered when empty."
             ))
         if snapshot.reserve_action_error:
             self.content.add_widget(_compact_label(
@@ -323,7 +324,7 @@ class NSMBDSTrackerPanel(MDScrollView):
                 button_text = "LOCKED"
                 button_color = (0.16, 0.17, 0.18, 1)
             else:
-                button_text = "—"
+                button_text = "-"
                 button_color = (0.16, 0.17, 0.18, 1)
             button_type = _LockedReserveButton if button_text == "LOCKED" else Button
             tooltip_kwargs = {"tooltip_text": f"Requires {reason}"} if button_text == "LOCKED" else {}
@@ -1083,7 +1084,7 @@ class NSMBDSSettingsPanel(MDScrollView):
         row.add_widget(key_box)
 
         desc = _label(
-            f"[b]{action}[/b]  —  [color={GREY}]{note}[/color]"
+            f"[b]{action}[/b]  -  [color={GREY}]{note}[/color]"
         )
         desc.pos_hint = {"center_y": 0.5}
         row.add_widget(desc)
@@ -1179,6 +1180,8 @@ class NSMBDSTrackerManager(GameManager):
         root = super().build()
         self.tracker_panel = NSMBDSTrackerPanel(self.ctx)
         self.add_client_tab("Overview", self.tracker_panel)
+        self.minigame_panel = NSMBDSMinigamePanel(self.ctx)
+        self.add_client_tab("Minigames", self.minigame_panel)
         self.tracker_panel.parent.bind(on_pre_leave=self.tracker_panel._hide_tooltips)
         try:
             self.launch_panel = NSMBDSLaunchPanel(self.ctx)
@@ -1197,6 +1200,7 @@ class NSMBDSTrackerManager(GameManager):
         self.settings_panel = NSMBDSSettingsPanel(self.ctx)
         self.add_client_tab("Settings", self.settings_panel)
         Clock.schedule_interval(self.tracker_panel.refresh, 0.5)
+        Clock.schedule_interval(self.minigame_panel.refresh, 0.5)
         Clock.schedule_interval(self.settings_panel.refresh_reserve, 0.5)
         if isinstance(self.launch_panel, NSMBDSLaunchPanel):
             Clock.schedule_interval(self.launch_panel.refresh, 1.0)

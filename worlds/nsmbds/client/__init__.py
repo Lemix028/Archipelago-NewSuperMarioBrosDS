@@ -15,6 +15,7 @@ from worlds._bizhawk.client import BizHawkClient
 
 from .logging_config import configure_file_logging, launch_with_client_logging
 from .features.buffs import BuffHandlingMixin
+from .features.minigames import MinigameMixin
 from .features.emulator_feed import EmulatorFeedMixin
 from .features.death_link import DeathLinkMixin
 from .features.death_counter import DeathCounterMixin
@@ -121,6 +122,7 @@ def _selected_seed_rom_matches_hash(ctx: "BizHawkClientContext") -> bool:
     return selected_hash.casefold() == str(rom_hash).casefold()
 
 class NSMBDSClient(
+    MinigameMixin,
     EmulatorFeedMixin,
     BlockCheckTrackingMixin,
     RedCoinTrackingMixin,
@@ -160,6 +162,7 @@ class NSMBDSClient(
 
     def __init__(self) -> None:
         super().__init__()
+        self._initialize_minigames()
         # Core constructs the handler while importing this package, before
         # NSMBDSWorld registers. Read host preferences only on actual use.
         self._reserve_mode: str | None = None
@@ -459,6 +462,14 @@ class NSMBDSClient(
             self._sync_emulator_feed(ctx, server_connected=server_connected),
         )
 
+        in_minigames = await self._run_watcher_operation(
+            "Minigame synchronization", self._poll_minigames(ctx, server_connected=server_connected)
+        )
+        if in_minigames is not False:
+            # Overlay RAM belongs to the minigame engine. Story actors, deaths,
+            # traps, inventory and world-map writes are unsafe in this mode.
+            return
+
         if not server_connected:
             self._last_published_poptracker_view = None
             return
@@ -640,11 +651,11 @@ class NSMBDSClient(
         )
 
     def _game_data_guards(self) -> list[tuple[int, Sequence[int], str]]:
-        """Guard RAM writes with the current verified world-header bytes."""
+        """Guard Story writes even if an overlay switch occurs mid-poll."""
         values = self._game_data_header_values or tuple(
             LEVEL_DATA_WORLD_HEADER_VALUE for _offset in LEVEL_DATA_WORLD_HEADER_OFFSETS
         )
-        return [
+        return [(0x85990, [0, 0, 0, 0], MEMORY_DOMAIN)] + [
             (
                 ADDR_LEVEL_DATA_BASE + offset,
                 [value],
@@ -690,6 +701,7 @@ class NSMBDSClient(
             self._queue_core_item_send(ctx, args)
             return
         if cmd in ("Retrieved", "SetReply"):
+            self._handle_minigame_storage(cmd, args)
             if cmd == "Retrieved" and self._awaiting_item_history:
                 # Core requests this key on Connected. Its reply follows the
                 # connection's optional ReceivedItems packet on the same socket.
@@ -831,6 +843,7 @@ class NSMBDSClient(
                 self._item_cursor_needs_initial_sync = True
 
         self._awaiting_item_history = True
+        self._configure_minigames(ctx)
 
         checked_locations = set(args.get("checked_locations", ()))
         checked_locations.update(getattr(ctx, "checked_locations", ()))
@@ -854,6 +867,7 @@ class NSMBDSClient(
 
     def _reset_session_state(self) -> None:
         """Clear local progress only after connecting to a different AP session."""
+        self._initialize_minigames()
         self.reserve_action_error = ""
         self._next_powerup_mode = None
         self._reserve_selection_revision += 1

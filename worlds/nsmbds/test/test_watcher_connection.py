@@ -40,6 +40,7 @@ class TestWatcherConnection(IsolatedAsyncioTestCase):
         ):
             setattr(client, name, AsyncMock())
         client._sync_native_block_configuration.return_value = True
+        client._poll_minigames = AsyncMock(return_value=False)
         data = bytearray(ram.LOCATION_DATA_SNAPSHOT_SIZE)
         for offset in ram.LEVEL_DATA_WORLD_HEADER_OFFSETS:
             data[offset] = ram.LEVEL_DATA_WORLD_HEADER_VALUE

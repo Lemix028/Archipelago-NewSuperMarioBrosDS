@@ -113,11 +113,13 @@ fake_kivy = types.ModuleType("kivy")
 fake_kivy_clock = types.ModuleType("kivy.clock")
 fake_kivy_window = types.ModuleType("kivy.core.window")
 fake_kivy_metrics = types.ModuleType("kivy.metrics")
+fake_kivy_graphics = types.ModuleType("kivy.graphics")
 fake_kivy_button = types.ModuleType("kivy.uix.button")
 fake_kivy_checkbox = types.ModuleType("kivy.uix.checkbox")
 fake_kivy_progressbar = types.ModuleType("kivy.uix.progressbar")
 fake_kivy_slider = types.ModuleType("kivy.uix.slider")
 fake_kivy_spinner = types.ModuleType("kivy.uix.spinner")
+fake_kivy_textinput = types.ModuleType("kivy.uix.textinput")
 fake_kivy_utils = types.ModuleType("kivy.utils")
 fake_kivymd = types.ModuleType("kivymd")
 fake_kivymd_uix = types.ModuleType("kivymd.uix")
@@ -135,12 +137,15 @@ fake_kivy_clock.Clock = types.SimpleNamespace(
     schedule_once=lambda *_args: None,
 )
 fake_kivy_metrics.dp = lambda value: value
+for _instruction in ("Color", "InstructionGroup", "Line", "Rectangle"):
+    setattr(fake_kivy_graphics, _instruction, FakeGuiWidget)
 fake_kivy_window.Window = types.SimpleNamespace()
 fake_kivy_button.Button = FakeGuiWidget
 fake_kivy_checkbox.CheckBox = FakeGuiWidget
 fake_kivy_progressbar.ProgressBar = FakeGuiWidget
 fake_kivy_slider.Slider = FakeGuiWidget
 fake_kivy_spinner.Spinner = FakeGuiWidget
+fake_kivy_textinput.TextInput = FakeGuiWidget
 fake_kivy_utils.escape_markup = lambda value: value
 fake_kivymd_boxlayout.MDBoxLayout = FakeGuiWidget
 fake_kivymd_button.MDButton = FakeGuiWidget
@@ -157,11 +162,13 @@ sys.modules.update({
     "kivy.clock": fake_kivy_clock,
     "kivy.core.window": fake_kivy_window,
     "kivy.metrics": fake_kivy_metrics,
+    "kivy.graphics": fake_kivy_graphics,
     "kivy.uix.button": fake_kivy_button,
     "kivy.uix.checkbox": fake_kivy_checkbox,
     "kivy.uix.progressbar": fake_kivy_progressbar,
     "kivy.uix.slider": fake_kivy_slider,
     "kivy.uix.spinner": fake_kivy_spinner,
+    "kivy.uix.textinput": fake_kivy_textinput,
     "kivy.utils": fake_kivy_utils,
     "kivymd": fake_kivymd,
     "kivymd.uix": fake_kivymd_uix,
@@ -402,7 +409,9 @@ def test_readiness_guard() -> None:
     client._game_data_header_values = tuple(
         ready[offset] for offset in ram_addresses.LEVEL_DATA_WORLD_HEADER_OFFSETS
     )
-    guarded_values = tuple(expected[0] for _address, expected, _domain in client._game_data_guards())
+    check((0x85990, [0, 0, 0, 0], ram_addresses.MEMORY_DOMAIN) in client._game_data_guards(),
+          "Story writes require Story mode even during a mid-poll overlay switch")
+    guarded_values = tuple(expected[0] for address, expected, _domain in client._game_data_guards() if address != 0x85990)
     check(
         guarded_values == client._game_data_header_values,
         "RAM writes guard the live save-progress header values",
@@ -2680,6 +2689,7 @@ async def test_insured_death_still_sends_death_link() -> None:
             struct.pack("<I", 0),
             bytes([0]),
             bytes([0]),
+            bytes(4),  # Story mode, captured in the same emulator frame.
         ]
 
     fake_bizhawk.read = fake_read
@@ -2720,6 +2730,7 @@ async def test_death_link_amnesty_sends_only_every_configured_death() -> None:
             struct.pack("<I", 0),
             bytes([0]),
             bytes([0]),
+            bytes(4),
         ]
 
     async def fake_send_death(message):
@@ -2768,6 +2779,7 @@ async def test_return_to_map_does_not_send_death_link() -> None:
             struct.pack("<I", exit_flags),
             bytes([0]),
             bytes([0]),
+            bytes(4),
         ]
 
     fake_bizhawk.read = fake_read

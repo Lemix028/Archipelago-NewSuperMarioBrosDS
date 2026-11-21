@@ -25,6 +25,7 @@ from .data.moving_blocksanity_data import (
     SPRITE_290_PLACEMENTS,
 )
 from .data.ram_addresses import MINI_CASTLE_FLAGS_GAME_DATA_OFFSET
+from .data.minigames import MINIGAMES, MINIGAME_LOCATION_OFFSET, MINIGAME_LOCATION_NAMES, CHECK_TYPES
 
 
 class NSMBDSLocation(Location):
@@ -776,6 +777,17 @@ for block_index, definition in enumerate(ONE_UP_BLOCK_DEFINITIONS):
 
 for definition in BLOCKSANITY_DEFINITIONS:
     LOCATION_TABLE[definition.name] = BASE_ID + definition.location_id_offset
+
+LOCATION_TABLE.update({
+    game.location_name(tier): BASE_ID + MINIGAME_LOCATION_OFFSET + index * 0x10 + tier
+    for index, game in enumerate(MINIGAMES) for tier in range(3)
+})
+# Keep +0..2 permanently reserved for existing Bronze/Silver/Gold seeds.
+LOCATION_TABLE.update({
+    game.location_name(key): BASE_ID + MINIGAME_LOCATION_OFFSET + index * 0x10 + 3 + task
+    for index, game in enumerate(MINIGAMES) for task, key in enumerate(CHECK_TYPES)
+})
+MINIGAME_LOCATION_IDS = frozenset(LOCATION_TABLE[name] for name in MINIGAME_LOCATION_NAMES)
 
 # Secret exits use persistent world-map flags outside the normal level block.
 LOCATION_RAM_MAP["World 1-2 Secret Exit"] = (0xD2, 0xC0)

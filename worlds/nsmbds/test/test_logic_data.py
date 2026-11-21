@@ -104,7 +104,11 @@ class TestLogicCatalog(unittest.TestCase):
         self.assertLessEqual(ADVANCED_LOCATION_NAMES, LOCATION_TABLE.keys())
 
     def test_all_locations_are_assigned_to_exactly_one_region(self) -> None:
+        from ..data.minigames import MINIGAME_LOCATION_NAMES
         assigned = [name for names in REGION_LOCATIONS.values() for name in names]
+        # Minigame regions are generated from the selected games, separately
+        # from the static Story graph. Their complete graph is tested too.
+        assigned.extend(MINIGAME_LOCATION_NAMES)
         self.assertEqual(len(assigned), len(set(assigned)))
         self.assertEqual(set(assigned), set(LOCATION_TABLE))
         self.assertEqual(len(LOCATION_TABLE.values()), len(set(LOCATION_TABLE.values())))

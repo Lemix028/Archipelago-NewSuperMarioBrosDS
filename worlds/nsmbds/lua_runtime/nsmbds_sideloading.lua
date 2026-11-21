@@ -26,6 +26,7 @@ local hud = require("nsmbds.hud")
 local emulator_feed = require("nsmbds.emulator_feed")
 local traps = require("nsmbds.traps")
 local runtime = require("nsmbds.runtime")
+local minigames = require("nsmbds.minigames")
 local profiler = require("nsmbds.profiler")
 local profiling_enabled = profiler.is_enabled()
 local context = state.context
@@ -121,6 +122,21 @@ local function sideloading_tick()
     end
 
     if not runtime.ensure_initialized() then
+        if profiling_enabled then profiler.end_frame() end
+        return
+    end
+
+    if minigames.is_active() then
+        disable_all_hooks()
+        context.cached_player_object = nil
+        context.previous_frame_had_player = false
+        context.last_observer_frame = nil
+        context.gameplay_gate_frame = nil
+        context.native_head_bonk_last_sequence = nil
+        state.input_trap_state.active_player = nil
+        traps.update_gameplay_state(false)
+        call_ui_safely("Minigame HUD", minigames.draw, frame)
+        call_ui_safely("emulator feed", emulator_feed.draw)
         if profiling_enabled then profiler.end_frame() end
         return
     end

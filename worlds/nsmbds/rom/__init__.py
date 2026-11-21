@@ -13,10 +13,12 @@ from worlds.Files import APPatchExtension, APProcedurePatch, APTokenMixin, APTok
 
 from ..data.level_randomization import LEVEL_RANDOMIZATION_VERSION, level_mapping_digest
 from ..data.music import MUSIC_MAPPING_VERSION
+from ..data.minigames import MINIGAME_PROTOCOL_VERSION
 from ..data.patch_protocol import PATCH_MARKER, PATCH_MARKER_ROM_OFFSET, PATCH_PROTOCOL_VERSION
 from ..version import APWORLD_VERSION, DISPLAY_VERSION, RELEASE_CHANNEL
 from .level_randomization import patch_level_randomization_from_json
 from .music import patch_music_randomization_from_json
+from .minigames import patch_minigames_from_json
 from .palette import patch_player_palettes_from_json
 from .secondary_screen import patch_secondary_screen_backgrounds_from_json
 from .star_coin_gates import patch_star_coin_gates_from_json
@@ -142,6 +144,10 @@ class NSMBDSPatchExtension(APPatchExtension):
     result_file_ending = ".nds"
 
     @staticmethod
+    def apply_minigames(caller: APProcedurePatch, rom: bytes, config_file: str) -> bytes:
+        return patch_minigames_from_json(rom, caller.get_file(config_file))
+
+    @staticmethod
     def apply_star_coin_gates(caller: APProcedurePatch, rom: bytes, config_file: str) -> bytes:
         return patch_star_coin_gates_from_json(rom, caller.get_file(config_file))
 
@@ -199,6 +205,7 @@ class NSMBDSProcedurePatch(APProcedurePatch, APTokenMixin):
     procedure = [
         ("apply_bsdiff4", ["native_hooks.bsdiff4"]),
         ("apply_tokens", ["token_data.bin"]),
+        ("apply_minigames", ["nsmbds_patch_config.json"]),
         ("apply_star_coin_gates", ["nsmbds_patch_config.json"]),
         ("apply_level_randomization", ["nsmbds_patch_config.json"]),
         ("apply_music_randomization", ["nsmbds_patch_config.json"]),
@@ -216,6 +223,12 @@ class NSMBDSProcedurePatch(APProcedurePatch, APTokenMixin):
 def write_patch_payload(world: "NSMBDSWorld", patch: NSMBDSProcedurePatch) -> None:
     """Store seed metadata, native markers, and configuration payload."""
     options = {
+        "minigames": bool(world.options.minigames.value),
+        "minigame_passes": bool(world.options.minigame_passes.value),
+        "minigame_selection": sorted(world.options.minigame_selection.value),
+        "minigame_checks": sorted(world.options.minigame_checks.value),
+        "minigame_protocol_version": MINIGAME_PROTOCOL_VERSION,
+        "minigame_item_placement": world.options.minigame_item_placement.value,
         "goal": world.options.goal.value,
         "level_randomization": world.options.level_randomization.value,
         "star_coin_checks": True,

@@ -38,6 +38,11 @@ from .data.music import (
 )
 from .data.powerup_licenses import license_items_for_mode
 from .data.star_coin_gates import STAR_COIN_GATES, star_coin_gate_gap
+from .data.minigames import (
+    MINIGAMES, MINIGAME_LOCATION_NAMES, MINIGAME_PROTOCOL_VERSION, enabled_mask,
+    requires_minigame_passes, seed_fingerprint, selected_minigames,
+    checks_for_game, check_location_name, freeze_task_targets, generate_minigame_difficulties,
+)
 from .early_powerup_permits import (
     enforce_early_powerup_permits,
     prepare_early_powerup_permits,
@@ -129,6 +134,7 @@ class NSMBDSWorld(World):
 
     item_name_to_id = {name: data[0] for name, data in ITEM_TABLE.items()}
     location_name_to_id = LOCATION_TABLE
+    item_name_groups = {"Minigame Passes": frozenset(game.item_name for game in MINIGAMES)}
 
     _star_coin_location_names: tuple[str, ...] = tuple(
         name for name in LOCATION_TABLE if " Star Coin " in name
@@ -142,6 +148,7 @@ class NSMBDSWorld(World):
         "1-Up Blocks": ONE_UP_BLOCK_LOCATION_NAMES,
         "Blocksanity": BLOCKSANITY_LOCATION_NAMES,
         "Toad Houses": TOAD_HOUSE_LOCATION_NAMES,
+        "Minigames": MINIGAME_LOCATION_NAMES,
     }
     _boss_location_names: tuple[str, ...] = BOSS_LOCATION_NAMES
     individual_gate_tiers: dict[str, int]
@@ -152,6 +159,8 @@ class NSMBDSWorld(World):
     world_map_music_mapping: dict[str, int]
     global_blocksanity_locations: list[str]
     _re_gen_slot_data: dict[str, Any]
+    minigame_difficulties: dict[str, str]
+    _minigame_task_targets: dict[str, dict[str, int]]
     early_powerup_permit_deadlines: dict[str, int]
 
     @staticmethod
@@ -164,6 +173,7 @@ class NSMBDSWorld(World):
         re_gen_passthrough = getattr(self.multiworld, "re_gen_passthrough", {})
         slot_data = re_gen_passthrough.get(self.game, {})
         self._re_gen_slot_data = slot_data
+        self._legacy_minigames = bool(slot_data) and slot_data.get("minigame_protocol_version", 1) == 1
         if slot_data:
             # New seeds carry every option. The top-level fallback keeps older
             # 0.4.x seeds trackable with the options they already exposed.
@@ -181,6 +191,24 @@ class NSMBDSWorld(World):
                     restored = (option.from_slot_data(value) if name == "star_coin_gate_gap"
                                 else option.from_any(value))
                     setattr(self.options, name, restored)
+
+        self.minigame_difficulties = {}
+        self._minigame_task_targets = {}
+        if self.options.minigames and not selected_minigames(self.options):
+            raise ValueError("Enable at least one game in Minigame Selection, or disable Minigames.")
+        if self.options.minigames and not self._legacy_minigames:
+            stored_difficulties = slot_data.get("minigame_difficulties")
+            stored_targets = slot_data.get("minigame_task_targets")
+            if slot_data and self.options.minigame_difficulty.current_key == "randomized":
+                if stored_difficulties is None or stored_targets is None:
+                    raise ValueError("Randomized Minigame slot data is missing frozen per-game difficulties or targets.")
+            self.minigame_difficulties = (
+                stored_difficulties if stored_difficulties is not None else generate_minigame_difficulties(
+                    self.options, self.multiworld.seed_name, self.player
+                )
+            )
+            defaults = freeze_task_targets(self.options, self.minigame_difficulties)
+            self._minigame_task_targets = stored_targets if stored_targets is not None else defaults
 
         level_randomization = int(self.options.level_randomization.value)
         if slot_data and level_randomization != LEVEL_RANDOMIZATION_OFF:
@@ -506,6 +534,28 @@ class NSMBDSWorld(World):
                 entrance_name,
             )
 
+        check_options = self._re_gen_slot_data if self._legacy_minigames else {
+            "minigame_checks": self.options.minigame_checks.value,
+            "minigame_task_targets": self._minigame_task_targets,
+        }
+        passes_required = requires_minigame_passes(self.options)
+        for game in selected_minigames(self.options):
+            region = Region(game.region_name, self.player, self.multiworld)
+            self.multiworld.regions.append(region)
+            created_regions["Menu"].connect(
+                region, f"Menu -> {game.region_name}",
+                rule=lambda state, item=game.item_name: not passes_required or state.has(item, self.player),
+            )
+            for check in checks_for_game(game, check_options):
+                name = check_location_name(game, check)
+                location = NSMBDSLocation(self.player, name, LOCATION_TABLE[name], region)
+                if self.options.minigame_item_placement.value == ITEM_PLACEMENT_EXCLUDED:
+                    location.progress_type = LocationProgressType.EXCLUDED
+                elif self.options.minigame_item_placement.value == ITEM_PLACEMENT_NON_PROGRESSION:
+                    location.item_rule = allow_non_progression_item
+                    setattr(location, "is_non_progression_only", True)
+                region.locations.append(location)
+
     def create_items(self) -> None:
         """Fill the item pool based on the number of active locations and user options."""
         def _val(opt: Any) -> int:
@@ -565,6 +615,8 @@ class NSMBDSWorld(World):
         random_item_count = location_count
 
         prog_names = list(PROGRESSION_ITEM_NAMES)
+        if requires_minigame_passes(self.options):
+            prog_names.extend(game.item_name for game in selected_minigames(self.options))
         prog_names.extend(license_items_for_mode(self.options))
         if self.options.star_coin_gate_mode.value == 1:
             prog_names.extend(["Progressive Gate Pass"] * len(STAR_COIN_GATES))
@@ -721,7 +773,24 @@ class NSMBDSWorld(World):
 
     def fill_slot_data(self) -> dict[str, Any]:
         """Send options data to the client via the Connected packet."""
+        passes_required = requires_minigame_passes(self.options)
         slot_data: dict[str, Any] = {
+            "minigames": bool(self.options.minigames),
+            "minigame_passes": passes_required,
+            "minigame_selection": sorted(self.options.minigame_selection.value),
+            "minigame_item_placement": self.options.minigame_item_placement.value,
+            "minigame_protocol_version": 1 if self._legacy_minigames else MINIGAME_PROTOCOL_VERSION,
+            "minigame_checks": sorted(self.options.minigame_checks.value),
+            "minigame_difficulty": self.options.minigame_difficulty.current_key,
+            "minigame_difficulty_pool": sorted(self.options.minigame_difficulty_pool.value),
+            "minigame_difficulties": dict(self.minigame_difficulties),
+            "minigame_collection_length": self.options.minigame_collection_length.current_key,
+            "minigame_difficulty_overrides": dict(self.options.minigame_difficulty_overrides.value),
+            "minigame_task_targets": {key: dict(values) for key, values in self._minigame_task_targets.items()},
+            "minigame_enabled_mask": enabled_mask(self.options),
+            "minigame_seed": seed_fingerprint(
+                self.multiworld.seed_name, self.player, passes_required=passes_required
+            ).hex(),
             # Universal Tracker needs the complete option set to reconstruct
             # exactly the same regions and rules without the original YAML.
             "options": {
@@ -776,6 +845,10 @@ class NSMBDSWorld(World):
             "death_link_random_effects": sorted(self.options.death_link_random_effects.value),
             "death_link_triggers_on_insured_death": bool(self.options.death_link_triggers_on_insured_death.value),
         }
+        if self._legacy_minigames:
+            for name in ("minigame_medal_tiers", "minigame_targets"):
+                if name in self._re_gen_slot_data:
+                    slot_data[name] = self._re_gen_slot_data[name]
         if self.individual_gate_tiers:
             slot_data["individual_gate_tiers"] = dict(self.individual_gate_tiers)
         if self.vanilla_gate_tiers:
@@ -793,9 +866,12 @@ class NSMBDSWorld(World):
                 player_hints[location.address] = f"Map slot: {slot_name}"
 
     def write_spoiler_header(self, spoiler_handle: TextIO) -> None:
-        """Record the authoritative slot-to-course mapping for randomized seeds."""
-        if self.options.level_randomization.value == LEVEL_RANDOMIZATION_OFF:
-            return
-        spoiler_handle.write("\nLevel Randomization:\n")
-        for slot_name, content_name in self.level_mapping.items():
-            spoiler_handle.write(f"  {slot_name}: {content_name}\n")
+        """Record the authoritative course mapping and Minigame difficulty choices."""
+        if self.options.level_randomization.value != LEVEL_RANDOMIZATION_OFF:
+            spoiler_handle.write("\nLevel Randomization:\n")
+            for slot_name, content_name in self.level_mapping.items():
+                spoiler_handle.write(f"  {slot_name}: {content_name}\n")
+        if self.minigame_difficulties and "performance" in self.options.minigame_checks.value:
+            spoiler_handle.write("\nMinigame Performance Difficulties:\n")
+            for game in selected_minigames(self.options):
+                spoiler_handle.write(f"  {game.name}: {self.minigame_difficulties[game.key]}\n")

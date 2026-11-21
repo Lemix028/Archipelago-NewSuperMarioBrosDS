@@ -1,7 +1,7 @@
 """A2DE ARM9 input filter metadata and Lua/native control mailbox."""
 
 HOOK_CAVE = 0x02000B84
-HOOK_CAVE_END = 0x02001000
+HOOK_CAVE_END = 0x02000EC0  # Minigame's seed control block starts here.
 GENERAL_ENTRY = HOOK_CAVE
 BUTTONS_ENTRY = HOOK_CAVE + 0x28
 GENERAL_SITE = 0x020100B0
