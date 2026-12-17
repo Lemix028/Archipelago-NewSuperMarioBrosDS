@@ -897,7 +897,7 @@ Use these commands in the client to find the level you need:
 | `/level world 3` | What each entrance on the World 3 map contains. |
 | `/level all` | Every level assignment. |
 
-The Mini-Mario exits called `World 2-Castle Secret Exit` and `World 5-Castle Secret Exit` stay tied to those castle entrances. The World 6-2 bonus room travels with the original World 6-2 content.
+The Mini-Mario exits called `World 2-Castle Secret Exit` and `World 5-Castle Secret Exit` stay tied to those castle entrances. For example, if the 2-Castle entrance loads 7-Castle, defeat Lakithunder as Mini Mario there to get `World 2-Castle Secret Exit`. The regular clear is listed as `World 7-Castle Goal` at that same entrance. The World 6-2 bonus room travels with the original World 6-2 content.
 
 ## Choosing how much secret hunting is required
 

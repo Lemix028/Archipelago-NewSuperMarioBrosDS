@@ -569,7 +569,7 @@ class TestRandomizedRouteRequirements(NSMBDSTestBase):
                          ["World 6-2"])
 
 
-class TestShuffledToadHouse(NSMBDSTestBase):
+class TestShuffledCastleAndToadHouse(NSMBDSTestBase):
     options = {
         "level_randomization": "global",
         "secret_exit_checks": True,
@@ -581,10 +581,30 @@ class TestShuffledToadHouse(NSMBDSTestBase):
 
     def setUp(self) -> None:
         mapping = dict(IDENTITY_LEVEL_MAPPING)
-        first, second = "World 6-B", "World 6-5"
-        mapping[first], mapping[second] = mapping[second], mapping[first]
+        for first, second in (
+            ("World 2-Castle", "World 7-Castle"),
+            ("World 6-B", "World 6-5"),
+        ):
+            mapping[first], mapping[second] = mapping[second], mapping[first]
         with patch("worlds.nsmbds.generate_level_mapping", return_value=mapping):
             super().setUp()
+
+    def test_mini_clear_and_regular_clear_use_the_same_physical_castle(self) -> None:
+        regular = "World 7-Castle Goal"
+        mini = "World 2-Castle Secret Exit"
+        self.collect_by_name(["Desert Pass", "Desert Tower Key", "Sky Castle Key"])
+        self.assertFalse(self.can_reach_location(regular))
+        self.assertFalse(self.can_reach_location(mini))
+        self.collect_by_name("Desert Castle Key")
+        self.assertTrue(self.can_reach_location(regular))
+        self.assertFalse(self.can_reach_location(mini))
+        self.collect_by_name("Mini Mushroom Permit")
+        self.assertTrue(self.can_reach_location(mini))
+        self.assertFalse(self.can_reach_location("World 2-Castle Goal"))
+        self.assertEqual(
+            build_boss_location_completion_sources(self.world.level_mapping)["World 7-Castle Lakithunder Defeated"],
+            (regular, mini),
+        )
 
     def test_green_house_follows_the_six_b_sign_and_shuffled_course(self) -> None:
         house = "World 6 Green Toad House 2 Goal"
