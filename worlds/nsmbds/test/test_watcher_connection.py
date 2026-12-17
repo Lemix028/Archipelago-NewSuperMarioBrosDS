@@ -17,39 +17,47 @@ from worlds.nsmbds.locations import LOCATION_TABLE
 
 class TestWatcherConnection(IsolatedAsyncioTestCase):
     async def test_rotated_castle_block_respects_existing_seed_checks(self):
-        original = LOCATION_TABLE["World 8-Bowser's Castle Blocksanity Block 4"]
-        legacy = 0xE543EE  # Block 9 in previously generated seeds
-        for has_legacy_check in (False, True):
-            with self.subTest(has_legacy_check=has_legacy_check):
-                client = NSMBDSClient()
-                ctx = SimpleNamespace(
-                    bizhawk_ctx=NSMBDSBizHawkContext(),
-                    server=SimpleNamespace(socket=SimpleNamespace(open=True, closed=False)),
-                    slot_data={"blocksanity": True},
-                    send_msgs=AsyncMock(),
-                )
-                client._active_location_set_known = True
-                client._active_locations = {original, legacy} if has_legacy_check else {original}
+        for block, upright, rotated, legacy in (
+            (4, (19, -44), (12, -41), 0xE543EE),
+            (13, (92, -11), (163, -38), 0xE543EF),
+            (15, (120, -9), (135, -40), 0xE543F0),
+        ):
+            original = LOCATION_TABLE[f"World 8-Bowser's Castle Blocksanity Block {block}"]
+            for has_legacy_check in (False, True):
+                for rotated_first in (False, True):
+                    with self.subTest(block=block, has_legacy_check=has_legacy_check, rotated_first=rotated_first):
+                        client = NSMBDSClient()
+                        ctx = SimpleNamespace(
+                            bizhawk_ctx=NSMBDSBizHawkContext(),
+                            server=SimpleNamespace(socket=SimpleNamespace(open=True, closed=False)),
+                            slot_data={"blocksanity": True},
+                            send_msgs=AsyncMock(),
+                        )
+                        client._active_location_set_known = True
+                        client._active_locations = {original, legacy} if has_legacy_check else {original}
+                        hits = (rotated, upright) if rotated_first else (upright, rotated)
 
-                acknowledge = AsyncMock(return_value=True)
-                with patch("worlds._bizhawk.guarded_write", acknowledge):
-                    for sequence, x, y in ((1, 19, -44), (2, 12, -41)):
-                        mailbox = [
-                            bytes([sequence]), bytes([ram.AP_EVENT_TYPE_BLOCK_GROUND_POUND]),
-                            *(struct.pack("<i", value) for value in (7, 22, 173, x, y)),
-                            bytes([sequence - 1]), bytes([sequence]),
-                        ]
-                        pending_checks = []
-                        with patch("worlds._bizhawk.read", AsyncMock(return_value=mailbox)):
-                            await client._detect_and_send_block_check(ctx, pending_checks)
-                        await client._submit_pending_mailbox_checks(ctx, pending_checks)
+                        acknowledge = AsyncMock(return_value=True)
+                        with patch("worlds._bizhawk.guarded_write", acknowledge):
+                            for sequence, (x, y) in enumerate(hits, start=1):
+                                mailbox = [
+                                    bytes([sequence]), bytes([ram.AP_EVENT_TYPE_BLOCK_BUMP]),
+                                    *(struct.pack("<i", value) for value in (7, 22, 173, x, y)),
+                                    bytes([sequence - 1]), bytes([sequence]),
+                                ]
+                                pending_checks = []
+                                with patch("worlds._bizhawk.read", AsyncMock(return_value=mailbox)):
+                                    await client._detect_and_send_block_check(ctx, pending_checks)
+                                await client._submit_pending_mailbox_checks(ctx, pending_checks)
 
-                expected = [original, legacy] if has_legacy_check else [original]
-                self.assertEqual(
-                    [call.args[0] for call in ctx.send_msgs.await_args_list],
-                    [[{"cmd": "LocationChecks", "locations": [location]}] for location in expected],
-                )
-                self.assertEqual(acknowledge.await_count, 2)
+                        expected = [original, legacy] if has_legacy_check else [original]
+                        if rotated_first:
+                            expected.reverse()
+                        self.assertEqual(
+                            [call.args[0] for call in ctx.send_msgs.await_args_list],
+                            [[{"cmd": "LocationChecks", "locations": [location]}] for location in expected],
+                        )
+                        self.assertEqual(acknowledge.await_count, 2)
 
     def watcher_fixture(self):
         client = NSMBDSClient()

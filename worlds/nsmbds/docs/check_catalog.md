@@ -2,7 +2,7 @@
 
 Every check is listed here with the exact name used by the client and tracker. Use the [Checks & Logic Guide](checks_logic.md) to find its level entrance, map route, signs, and Keys.
 
-There are **1,609 possible Story checks** with every category and the World 6-2 bonus room enabled. Your game may use fewer: Toad Houses and Red Coin Challenges are on by default; Secret Exits, 1-Up Blocks, Blocksanity, and the bonus room are optional.
+There are **1,607 possible Story checks** with every category and the World 6-2 bonus room enabled. Your game may use fewer: Toad Houses and Red Coin Challenges are on by default; Secret Exits, 1-Up Blocks, Blocksanity, and the bonus room are optional.
 
 ## How to use this list
 
@@ -25,7 +25,7 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 | Boss | 9 |
 | Toad House | 34 |
 | 1-Up Block | 51 |
-| Blocksanity | 1147 |
+| Blocksanity | 1145 |
 
 ## World 1
 
@@ -1511,7 +1511,7 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 ## World 8
 
 <details>
-<summary>Show all 200 possible checks in World 8</summary>
+<summary>Show all 198 possible checks in World 8</summary>
 
 | Check name | Type | Extra form | Advanced? |
 |---|---|---|---|
@@ -1711,8 +1711,6 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 | `World 8-Bowser's Castle Blocksanity Block 16` | Blocksanity | No extra form | - |
 | `World 8-Bowser's Castle Blocksanity Block 17` | Blocksanity | No extra form | - |
 | `World 8-Bowser's Castle Blocksanity Block 18` | Blocksanity | No extra form | - |
-| `World 8-Bowser's Castle Blocksanity Block 19` | Blocksanity | No extra form | - |
-| `World 8-Bowser's Castle Blocksanity Block 22` | Blocksanity | No extra form | - |
 | `World 8-Bowser's Castle Blocksanity Block 25` | Blocksanity | No extra form | - |
 | `World 8-Tower 1 Blocksanity Flying Block 1` | Blocksanity | No extra form | - |
 
@@ -3371,8 +3369,6 @@ These details are optional and are intended for tracker maintenance, mapping, an
 | `World 8-Bowser's Castle Blocksanity Block 16` | `0xE543E9` | Area 173; X 123, Y 114 |
 | `World 8-Bowser's Castle Blocksanity Block 17` | `0xE543F3` | Area 173; X 127, Y 111 |
 | `World 8-Bowser's Castle Blocksanity Block 18` | `0xE543F4` | Area 173; X 129, Y 111 |
-| `World 8-Bowser's Castle Blocksanity Block 19` | `0xE543F0` | Area 173; X 135, Y 39 |
-| `World 8-Bowser's Castle Blocksanity Block 22` | `0xE543EF` | Area 173; X 163, Y 37 |
 | `World 8-Bowser's Castle Blocksanity Block 25` | `0xE54401` | Area 174; X 17, Y 25 |
 | `World 8-Tower 1 Blocksanity Flying Block 1` | `0xE5448B` | Area 167; X 56, Y 84 |
 

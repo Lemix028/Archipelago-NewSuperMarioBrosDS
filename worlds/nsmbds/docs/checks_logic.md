@@ -37,9 +37,9 @@ A **check** is a task that gives one randomized Archipelago item. The reward may
 | Red Coin Challenge | Collect all eight red coins before the ring's timer runs out. | 30 | Yes |
 | Secret Exit | Finish the level through its secret route. | 18 | No |
 | 1-Up Block | Open the listed hidden or flying 1-Up Block. | 43, plus 8 in the World 6-2 bonus room | No |
-| Blocksanity | Open a listed Coin or Power-Up Block. | 1,027, plus 120 in the World 6-2 bonus room | No |
+| Blocksanity | Open a listed Coin or Power-Up Block. | 1,025, plus 120 in the World 6-2 bonus room | No |
 
-There are **393 Story checks with the default settings**, or **1,609 with every check category and the bonus room enabled**. Star Coin signs and Warp Cannons open routes; they do not award separate checks.
+There are **393 Story checks with the default settings**, or **1,607 with every check category and the bonus room enabled**. Star Coin signs and Warp Cannons open routes; they do not award separate checks.
 
 Check names match the client and tracker. For example, `World 1-1 Goal` means finishing that level, and `World 1-1 Star Coin 3` means collecting its third Star Coin. A Toad House check also ends in `Goal`.
 
@@ -854,7 +854,7 @@ The lists below contain every Advanced Location. “No extra form” means no sp
 
 A block gives one check when opened. A block containing several coins still gives only one AP reward. Some special block types, including hanging blocks, are not included yet.
 
-In new seeds, a block in a World 8-Bowser's Castle rotating room gives one check across both orientations. If an older seed lists a separate check for the rotated copy, hit the block after rotating the room to collect that check.
+In new seeds, each block in a World 8-Bowser's Castle rotating room gives one check across both orientations. In the large room, both versions use the names Block 13 and Block 15. If an older seed lists a separate check for the rotated copy, hit the block after rotating the room to collect that check.
 
 ### Can blocks hold required items?
 

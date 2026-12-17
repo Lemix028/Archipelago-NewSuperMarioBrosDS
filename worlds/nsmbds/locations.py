@@ -351,21 +351,23 @@ _UNREACHABLE_STATIC_BLOCK_KEYS = frozenset({
     "course/B05_1_bgdat.bin@bgdat+0x0014:cell:3",
     "course/B05_1_bgdat.bin@bgdat+0x0014:cell:4",
 })
-# Each 32-tile-wide rotated room copy sits immediately right of its playable
-# room. Map its source to the original block number. The brick at copy X=43
-# is shifted two tiles from the exact rotation of the original Block 3.
+# Map each rotated source to its original block number and runtime X offset.
+# In the small rooms the engine reports hits 32 tiles left of the copy. In
+# the large room it reports the alternate layout at its own coordinates.
 # Keep the copy records and their reserved IDs in the generated catalog.
 _BOWSER_CASTLE_ROTATED_BLOCKS = {
-    "course/H12_1_bgdat.bin@bgdat+0x038E:cell:1": 4,
-    "course/H12_1_bgdat.bin@bgdat+0x00DC:cell:1": 16,
-    "course/H12_1_bgdat.bin@bgdat+0x05FA:cell:1": 18,
-    "course/H12_1_bgdat.bin@bgdat+0x0604:cell:1": 17,
-    "course/H12_1_bgdat.bin@bgdat+0x062C:cell:1": 14,
-    "course/H12_1_bgdat.bin@bgdat+0x08FC:cell:1": 6,
-    "course/H12_1_bgdat.bin@bgdat+0x09E2:cell:1": 3,
-    "course/H12_1_bgdat.bin@bgdat+0x09E2:cell:2": 5,
-    "course/H12_1_bgdat.bin@bgdat+0x0B90:cell:1": 2,
-    "course/H12_1_bgdat.bin@bgdat+0x0B9A:cell:1": 1,
+    "course/H12_1_bgdat.bin@bgdat+0x038E:cell:1": (4, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x00DC:cell:1": (16, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x05FA:cell:1": (18, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x0604:cell:1": (17, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x062C:cell:1": (14, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x08FC:cell:1": (6, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x09E2:cell:1": (3, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x09E2:cell:2": (5, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x0B90:cell:1": (2, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x0B9A:cell:1": (1, -32),
+    "course/H12_1_bgdat.bin@bgdat+0x055A:cell:1": (15, 0),
+    "course/H12_1_bgdat.bin@bgdat+0x0550:cell:1": (13, 0),
 }
 _static_blocksanity_catalog = tuple(
     _static_blocksanity_definition(spec) for spec in BLOCKSANITY_SPECS
@@ -899,14 +901,14 @@ _rotated_block_sources = {
         definition.world_index,
         definition.runtime_level,
         definition.runtime_area,
-        definition.runtime_x - 32,
+        definition.runtime_x + _BOWSER_CASTLE_ROTATED_BLOCKS[definition.stable_key][1],
         definition.runtime_y,
     ): definition
     for definition in _static_blocksanity_catalog
     if definition.stable_key in _BOWSER_CASTLE_ROTATED_BLOCKS
 }
 RUNTIME_ROTATED_BLOCK_TO_BLOCKSANITY_LOCATION_NAME = {
-    key: f"{definition.stage_name} Blocksanity Block {_BOWSER_CASTLE_ROTATED_BLOCKS[definition.stable_key]}"
+    key: f"{definition.stage_name} Blocksanity Block {_BOWSER_CASTLE_ROTATED_BLOCKS[definition.stable_key][0]}"
     for key, definition in _rotated_block_sources.items()
 }
 RUNTIME_ROTATED_BLOCK_TO_LEGACY_LOCATION = {

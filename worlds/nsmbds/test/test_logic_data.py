@@ -70,8 +70,8 @@ class TestLogicCatalog(unittest.TestCase):
     def test_bowsers_castle_rotated_room_hits_resolve_to_original_checks(self) -> None:
         stage = "World 8-Bowser's Castle"
         originals_by_copy = {
-            7: 6, 8: 3, 9: 4, 10: 5, 11: 2, 12: 1,
-            20: 18, 21: 17, 23: 16, 24: 14,
+            7: (6, -32), 8: (3, -32), 9: (4, -32), 10: (5, -32), 11: (2, -32), 12: (1, -32),
+            19: (15, 0), 20: (18, -32), 21: (17, -32), 22: (13, 0), 23: (16, -32), 24: (14, -32),
         }
         for spec in BLOCKSANITY_SPECS:
             if spec[3] != stage:
@@ -82,26 +82,38 @@ class TestLogicCatalog(unittest.TestCase):
                 self.assertEqual(RUNTIME_BLOCK_TO_BLOCKSANITY_LOCATION_NAME[runtime_key], name)
                 continue
             self.assertNotIn(name, LOCATION_TABLE)
-            self.assertIsNone(BlockCheckTrackingMixin._resolve_block_location(
-                runtime_key, AP_EVENT_TYPE_BLOCK_BUMP,
-            ))
-            rotated_key = (*runtime_key[:3], runtime_key[3] - 32, runtime_key[4])
-            self.assertEqual(
-                BlockCheckTrackingMixin._resolve_block_location(
-                    rotated_key, AP_EVENT_TYPE_BLOCK_GROUND_POUND,
-                ),
-                f"{stage} Blocksanity Block {originals_by_copy[number]}",
-            )
+            original, x_offset = originals_by_copy[number]
+            if x_offset:
+                self.assertIsNone(BlockCheckTrackingMixin._resolve_block_location(
+                    runtime_key, AP_EVENT_TYPE_BLOCK_BUMP,
+                ))
+            rotated_key = (*runtime_key[:3], runtime_key[3] + x_offset, runtime_key[4])
+            for event_type in (AP_EVENT_TYPE_BLOCK_BUMP, AP_EVENT_TYPE_BLOCK_GROUND_POUND):
+                self.assertEqual(
+                    BlockCheckTrackingMixin._resolve_block_location(rotated_key, event_type),
+                    f"{stage} Blocksanity Block {original}",
+                )
 
-    def test_world_one_four_underground_blocks(self) -> None:
-        self.assertIn("World 1-4 Blocksanity Block 29", LARGE_MARIO_LOCATIONS)
-        self.assertIn("World 1-4 Blocksanity Block 30", LARGE_MARIO_LOCATIONS)
-        self.assertEqual(
-            BlockCheckTrackingMixin._resolve_seed_block_location(
-                None, (0, 4, 8, 10, -29), AP_EVENT_TYPE_BLOCK_GROUND_POUND,
-            ),
-            "World 1-4 Blocksanity Block 29",
-        )
+    def test_world_one_four_surface_and_underground_blocks(self) -> None:
+        for number, area, x, y, location_id in (
+            (22, 7, 137, -24, 0xE54048),
+            (23, 7, 137, -28, 0xE5404A),
+            (24, 7, 138, -30, 0xE5404D),
+            (25, 7, 143, -27, 0xE54052),
+            (26, 7, 144, -27, 0xE54053),
+            (27, 7, 162, -23, 0xE54055),
+            (28, 7, 185, -22, 0xE54054),
+            (29, 8, 10, -29, 0xE54059),
+            (30, 8, 27, -27, 0xE5405A),
+        ):
+            name = f"World 1-4 Blocksanity Block {number}"
+            event = AP_EVENT_TYPE_BLOCK_GROUND_POUND if number == 29 else AP_EVENT_TYPE_BLOCK_BUMP
+            with self.subTest(block=number):
+                self.assertEqual(BlockCheckTrackingMixin._resolve_seed_block_location(
+                    None, (0, 4, area, x, y), event,
+                ), name)
+                self.assertEqual(LOCATION_TABLE[name], location_id)
+                self.assertEqual(name in LARGE_MARIO_LOCATIONS, area == 8)
 
     def test_every_stage_and_toad_house_has_an_entry_rule(self) -> None:
         self.assertEqual(
