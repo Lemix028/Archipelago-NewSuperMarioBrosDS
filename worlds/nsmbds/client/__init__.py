@@ -1017,6 +1017,7 @@ def main(*args: str) -> None:
     from .launcher import configure_launch_from_args
     from .diagnostics import DiagnosticState, build_diagnostic_snapshot, format_full, format_short, parse_diagnostic_mode
     from .transport import NSMBDSBizHawkContext
+    from .persistence import launch_with_client_persistence
 
     class NSMBDSCommandProcessor(bizhawk_context.BizHawkClientCommandProcessor):
         @mark_raw
@@ -1193,7 +1194,7 @@ def main(*args: str) -> None:
         return None
 
     bizhawk_context._run_game = defer_game_launch_to_nsmbds_panel
-    launch_with_client_logging(bizhawk_context.launch, *args)
+    launch_with_client_persistence(launch_with_client_logging, bizhawk_context.launch, *args)
 
 
 if __name__ == "__main__":
