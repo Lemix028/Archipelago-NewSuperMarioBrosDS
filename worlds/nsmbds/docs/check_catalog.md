@@ -1401,10 +1401,10 @@ For how each check is completed, see [Check types](checks_logic.md#check-types).
 | `World 7-4 Blocksanity Block 2` | Blocksanity | No extra form | - |
 | `World 7-4 Blocksanity Block 3` | Blocksanity | No extra form | - |
 | `World 7-4 Blocksanity Block 4` | Blocksanity | No extra form | - |
-| `World 7-4 Blocksanity Block 5` | Blocksanity | No extra form | - |
+| `World 7-4 Blocksanity Block 5` | Blocksanity | Mini Mario | - |
 | `World 7-4 Blocksanity Block 6` | Blocksanity | Mini Mario | Yes |
 | `World 7-4 Blocksanity Block 7` | Blocksanity | Mini Mario | Yes |
-| `World 7-4 Blocksanity Block 8` | Blocksanity | No extra form | - |
+| `World 7-4 Blocksanity Block 8` | Blocksanity | Mini Mario | - |
 | `World 7-4 Blocksanity Block 9` | Blocksanity | Mini Mario | Yes |
 | `World 7-5 Blocksanity Block 1` | Blocksanity | No extra form | - |
 | `World 7-5 Blocksanity Block 2` | Blocksanity | No extra form | - |

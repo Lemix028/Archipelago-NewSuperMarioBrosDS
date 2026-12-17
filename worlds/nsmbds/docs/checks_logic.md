@@ -627,8 +627,10 @@ Some checks need a particular form. The complete list below shows those extra re
 | `World 7-A Star Coin 3` | Mini Mario |
 | `World 7-6 Star Coin 1` | Large Mario |
 | `World 7-6 Secret Exit` | Large Mario |
+| `World 7-4 Blocksanity Block 5` | Mini Mario |
 | `World 7-4 Blocksanity Block 6` | Mini Mario |
 | `World 7-4 Blocksanity Block 7` | Mini Mario |
+| `World 7-4 Blocksanity Block 8` | Mini Mario |
 | `World 7-4 Blocksanity Block 9` | Mini Mario |
 | `World 7-5 Blocksanity Block 28` | Mini Mario |
 | `World 7-4 Blocksanity Flying Block 1` | Mini Mario |

@@ -233,6 +233,23 @@ class TestWorldTwoFiveBlocks(NSMBDSTestBase):
             self.assertNotIn(f"World 2-5 Blocksanity Block {number}", names)
 
 
+class TestWorldSevenFourBlocks(NSMBDSTestBase):
+    options = {
+        "blocksanity": True,
+        "tower_castle_keys": False,
+        "license_mini_mushroom": True,
+    }
+
+    def test_secret_exit_room_blocks_require_mini_mushroom_permit(self) -> None:
+        self.collect_by_name("Cloud Pass")
+        self.assertTrue(self.can_reach_location("World 7-4 Blocksanity Block 4"))
+        for number in (5, 6, 8, 9):
+            self.assertFalse(self.can_reach_location(f"World 7-4 Blocksanity Block {number}"))
+        self.collect_by_name("Mini Mushroom Permit")
+        for number in (5, 6, 8, 9):
+            self.assertTrue(self.can_reach_location(f"World 7-4 Blocksanity Block {number}"))
+
+
 class TestOptionalRouteLogic(NSMBDSTestBase):
     options = {
         "tower_castle_keys": False,
