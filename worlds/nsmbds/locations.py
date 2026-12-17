@@ -845,8 +845,10 @@ SECRET_EXIT_RAM_REQUIREMENTS: dict[str, tuple[tuple[int, int], ...]] = {
     "World 5-Castle Secret Exit": ((111, 0x10), (MINI_CASTLE_FLAGS_GAME_DATA_OFFSET, 0x02)),
     "World 7-Ghost House Secret Exit": ((0x189, 0xC0),),
     "World 7-4 Secret Exit": ((0x18B, 0xC0), (0x18C, 0xC0)),
-    "World 7-5 Secret Exit": ((0x183, 0xC0), (0x184, 0xC0)),
-    "World 7-6 Secret Exit": ((0x18F, 0xC0), (0x190, 0xC0)),
+    # These exits open the paths into 7-A and 7-7. The onward paths (0x184
+    # and 0x190) are awarded by clearing those levels themselves.
+    "World 7-5 Secret Exit": ((0x183, 0xC0),),
+    "World 7-6 Secret Exit": ((0x18F, 0xC0),),
 }
 
 UNVERIFIED_SECRET_EXIT_CANDIDATES: tuple[str, ...] = ()

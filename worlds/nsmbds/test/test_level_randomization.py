@@ -312,6 +312,39 @@ class TestLevelMapping(TestCase):
             build_boss_location_completion_sources(mapping)[boss_name],
         )
 
+    def test_world_7_secret_exits_do_not_require_clearing_the_next_level(self) -> None:
+        reported_mapping = {
+            **IDENTITY_LEVEL_MAPPING,
+            "World 7-Ghost House": "World 7-4",
+            "World 7-4": "World 7-5",
+            "World 7-5": "World 7-6",
+            "World 7-6": "World 7-Ghost House",
+        }
+        validate_level_mapping(reported_mapping, LEVEL_RANDOMIZATION_WITHIN_WORLD)
+        for level_mapping in (IDENTITY_LEVEL_MAPPING, reported_mapping):
+            requirements = build_secret_exit_ram_requirements(level_mapping)
+            for slot, entrance_path, separate_path, normal_path in (
+                ("World 7-Ghost House", 0x189, 0x18A, 0x17E),
+                ("World 7-5", 0x183, 0x184, 0x18E),
+                ("World 7-6", 0x18F, 0x190, 0x18D),
+            ):
+                check = f"{level_mapping[slot]} Secret Exit"
+                with self.subTest(check=check, slot=slot):
+                    game_data = bytearray(0x191)
+                    game_data[normal_path] = 0xC0
+                    self.assertFalse(LocationTrackingMixin._is_location_completed(
+                        check, bytes(game_data), secret_exit_requirements=requirements,
+                    ))
+                    game_data[separate_path] = 0xC0
+                    self.assertFalse(LocationTrackingMixin._is_location_completed(
+                        check, bytes(game_data), secret_exit_requirements=requirements,
+                    ))
+                    game_data[separate_path] = 0
+                    game_data[entrance_path] = 0xC0
+                    self.assertTrue(LocationTrackingMixin._is_location_completed(
+                        check, bytes(game_data), secret_exit_requirements=requirements,
+                    ))
+
     def test_course_checks_read_the_slot_that_hosts_the_content(self) -> None:
         mapping = dict(IDENTITY_LEVEL_MAPPING)
         mapping["World 1-1"], mapping["World 2-1"] = "World 2-1", "World 1-1"
