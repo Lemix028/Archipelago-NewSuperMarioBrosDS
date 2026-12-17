@@ -288,20 +288,20 @@ def earned_tiers(
 
 # Catalog order is part of the ROM protocol. Profiles may evolve for new seeds;
 # generated slot data freezes the actual targets used by each seed.
-ENTRY_TARGETS = (3, 1, 1, 2, MAX_MINIGAME_RESULT, 300, 10, MAX_MINIGAME_RESULT, 1, 1, 1, 3, 1, 1, 1, 5, 3, 1000)
+ENTRY_TARGETS = (3, 1, 1, 2, MAX_MINIGAME_RESULT, 300, 20, MAX_MINIGAME_RESULT, 2, 2, 2, 3, 1, 1, 1, 10, 3, 1000)
 # Every game has distinct targets: a quick success, a practiced run, then a
 # challenge. Card targets stay modest because wins can involve chance/retries.
 # Race targets are 60 Hz frames; lower times mean higher difficulty.
 PERFORMANCE_TARGETS = {
-    "easy": (5, 5, 1, 3, 1170, 450, 15, 1170, 2, 1, 1, 5, 1, 1, 2, 5, 4, 2000),
-    "normal": (10, 12, 2, 6, 1080, 900, 30, 1020, 5, 2, 2, 10, 3, 2, 5, 20, 10, 8000),
-    "hard": (25, 30, 4, 15, 960, 1800, 50, 840, 12, 5, 5, 20, 5, 4, 10, 50, 25, 20000),
+    "easy": (5, 5, 1, 3, 1170, 450, 30, 1170, 3, 3, 2, 5, 1, 1, 2, 15, 4, 2000),
+    "normal": (10, 12, 2, 6, 1080, 900, 50, 1020, 7, 4, 3, 10, 3, 2, 5, 30, 10, 8000),
+    "hard": (25, 30, 4, 15, 960, 1800, 70, 840, 12, 5, 5, 20, 5, 4, 10, 50, 25, 20000),
 }
 DIFFICULTIES = tuple(PERFORMANCE_TARGETS)
 DIFFICULTY_MODES = (*DIFFICULTIES, "randomized")
 COLLECTION_TARGETS = {
-    "short": (20, 20, 3, 15, 3, 1500, 50, 3, 10, 6, 5, 20, 3, 3, 10, 40, 20, 8000),
-    "normal": (40, 40, 5, 30, 5, 3000, 100, 5, 20, 12, 10, 40, 5, 5, 20, 80, 40, 16000),
+    "short": (20, 20, 3, 15, 3, 2400, 100, 3, 15, 8, 8, 20, 3, 3, 10, 60, 20, 12000),
+    "normal": (40, 40, 5, 30, 5, 3000, 150, 5, 20, 12, 10, 40, 5, 5, 20, 80, 40, 16000),
     "long": (80, 80, 8, 60, 8, 6000, 200, 8, 40, 24, 20, 80, 8, 8, 40, 160, 80, 32000),
 }
 
