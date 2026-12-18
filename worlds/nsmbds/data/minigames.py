@@ -1,6 +1,6 @@
 """Stable single-player catalog, task profiles and native protocol (USA/A2DE).
 
-v1 uses 128 control bytes. v2 retains that header and bests, with totals at
+The native control block stores bests and totals. Totals are at
 128..199, an attempt allocator at 200, active run/visit IDs at 204/212,
 claimed run at 208, and the last claimed card visit/win ordinal at 216/220.
 88 is the live visit's win count; 92 preserves its claimed win count.
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from random import Random
 from typing import Any
 
@@ -20,15 +20,16 @@ MINIGAME_PROTOCOL_VERSION = 2
 MINIGAME_MAGIC = b"APMG"
 MINIGAME_CONTROL = 0x00000EC0
 MINIGAME_CONTROL_SIZE = 224
-LEGACY_CONTROL_SIZE = 128
 MAX_COLLECTION_RESULT = 1_000_000_000
 CHECK_TYPES = ("entry", "performance", "collection")
 CHECK_LABELS = ("Entry", "Performance", "Collection")
 MINIGAME_LOCATION_OFFSET = 0x20000
 MINIGAME_ITEM_OFFSET = 0x90
-MEDALS = ("Bronze", "Silver", "Gold")
 MINIGAME_CATEGORIES = ("Action", "Puzzle", "Table", "Variety")
 MAX_MINIGAME_RESULT = 1_000_000
+DIFFICULTIES = ("easy", "normal", "hard")
+DIFFICULTY_MODES = (*DIFFICULTIES, "randomized")
+COLLECTION_LENGTHS = ("short", "normal", "long")
 
 
 @dataclass(frozen=True)
@@ -36,8 +37,10 @@ class Minigame:
     key: str
     name: str
     category: str
-    thresholds: tuple[int, int, int]
     metric: str
+    entry_target: int
+    performance_targets: Mapping[str, int] = field(hash=False)
+    collection_targets: Mapping[str, int] = field(hash=False)
     scene_id: int = 0
     timed: bool = False
     table: bool = False
@@ -50,8 +53,8 @@ class Minigame:
     def region_name(self) -> str:
         return f"Minigame - {self.name}"
 
-    def location_name(self, tier: int | str) -> str:
-        label = CHECK_LABELS[CHECK_TYPES.index(tier)] if isinstance(tier, str) else MEDALS[tier]
+    def location_name(self, check: str) -> str:
+        label = CHECK_LABELS[CHECK_TYPES.index(check)]
         return f"Minigame - {self.name} - {label}"
 
     @property
@@ -70,46 +73,199 @@ class Minigame:
         return f"{self.category} / {positions[self.menu_position - 1]}"
 
 
+# Keep the catalog order stable for ROM indices and AP IDs. New seeds store
+# their task targets in slot data. Race times are measured in 60 Hz frames.
 MINIGAMES = (
-    Minigame("lakitu_launch", "Lakitu Launch", "Action", (3, 8, 15), "Star Points", 0x157),
-    Minigame("wanted", "Wanted!", "Puzzle", (3, 8, 15), "characters found", 0x155),
-    Minigame("memory_match", "Memory Match", "Table", (1, 2, 3), "tables cleared in one visit", 0x154, table=True),
-    Minigame("trampoline_time", "Trampoline Time", "Variety", (2, 5, 10), "Marios rescued", 0x160),
     Minigame(
-        "snowball_slalom",
-        "Snowball Slalom",
-        "Action",
-        (1200, 1140, 1080),
-        "finish time (60 Hz frames)",
-        0x15B,
+        key="lakitu_launch",
+        name="Lakitu Launch",
+        category="Action",
+        metric="Star Points",
+        entry_target=8,
+        performance_targets={"easy": 10, "normal": 15, "hard": 23},
+        collection_targets={"short": 40, "normal": 80, "long": 120},
+        scene_id=0x157,
+    ),
+    Minigame(
+        key="wanted",
+        name="Wanted!",
+        category="Puzzle",
+        metric="characters found",
+        entry_target=5,
+        performance_targets={"easy": 10, "normal": 15, "hard": 30},
+        collection_targets={"short": 25, "normal": 40, "long": 80},
+        scene_id=0x155,
+    ),
+    Minigame(
+        key="memory_match",
+        name="Memory Match",
+        category="Table",
+        metric="tables cleared in one visit",
+        entry_target=1,
+        performance_targets={"easy": 2, "normal": 3, "hard": 5},
+        collection_targets={"short": 4, "normal": 6, "long": 10},
+        scene_id=0x154,
+        table=True,
+    ),
+    Minigame(
+        key="trampoline_time",
+        name="Trampoline Time",
+        category="Variety",
+        metric="Marios rescued",
+        entry_target=3,
+        performance_targets={"easy": 6, "normal": 12, "hard": 20},
+        collection_targets={"short": 25, "normal": 60, "long": 120},
+        scene_id=0x160,
+    ),
+    Minigame(
+        key="snowball_slalom",
+        name="Snowball Slalom",
+        category="Action",
+        metric="finish time (60 Hz frames)",
+        entry_target=MAX_MINIGAME_RESULT,
+        performance_targets={"easy": 1170, "normal": 1080, "hard": 990},
+        collection_targets={"short": 2, "normal": 3, "long": 4},
+        scene_id=0x15B,
         timed=True,
     ),
-    Minigame("danger_bob_omb", "Danger, Bob-omb! Danger!", "Action", (300, 600, 1200), "survival points", 0x165),
-    Minigame("whack_a_monty", "Whack-a-Monty", "Action", (10, 20, 35), "Monty points", 0x164),
     Minigame(
-        "balloon_racing",
-        "Balloon Racing",
-        "Action",
-        (1200, 1140, 1080),
-        "finish time (60 Hz frames)",
-        0x163,
+        key="danger_bob_omb",
+        name="Danger, Bob-omb! Danger!",
+        category="Action",
+        metric="survival points",
+        entry_target=1500,
+        performance_targets={"easy": 2250, "normal": 3250, "hard": 4250},
+        collection_targets={"short": 10000, "normal": 17500, "long": 30000},
+        scene_id=0x165,
+    ),
+    Minigame(
+        key="whack_a_monty",
+        name="Whack-a-Monty",
+        category="Action",
+        metric="Monty points",
+        entry_target=30,
+        performance_targets={"easy": 40, "normal": 60, "hard": 75},
+        collection_targets={"short": 150, "normal": 250, "long": 400},
+        scene_id=0x164,
+    ),
+    Minigame(
+        key="balloon_racing",
+        name="Balloon Racing",
+        category="Action",
+        metric="finish time (60 Hz frames)",
+        entry_target=MAX_MINIGAME_RESULT,
+        performance_targets={"easy": 840, "normal": 660, "hard": 570},
+        collection_targets={"short": 3, "normal": 6, "long": 10},
+        scene_id=0x163,
         timed=True,
     ),
-    Minigame("which_wiggler", "Which Wiggler?", "Puzzle", (1, 3, 5), "patterns matched", 0x161),
-    Minigame("hide_and_boo_seek", "Hide and Boo Seek", "Puzzle", (1, 2, 4), "rounds cleared", 0x162),
-    Minigame("puzzle_panel", "Puzzle Panel", "Puzzle", (1, 2, 3), "puzzles solved", 0x15E),
-    Minigame("coincentration", "Coincentration", "Puzzle", (3, 8, 12), "coins uncovered", 0x15C),
-    Minigame("picture_poker", "Picture Poker", "Table", (1, 2, 3), "hands won in one visit", 0x15D, table=True),
-    Minigame("pair_a_gone", "Pair-a-Gone", "Table", (1, 2, 3), "tables cleared in one visit", 0x15F, table=True),
-    Minigame("marios_slides", "Mario's Slides", "Variety", (1, 3, 5), "Stars collected", 0x159),
-    Minigame("sort_or_splode", "Sort or 'Splode", "Variety", (5, 15, 30), "Bob-ombs sorted", 0x158),
-    Minigame("bounce_and_trounce", "Bounce and Trounce", "Variety", (3, 6, 10), "Fly Guys defeated", 0x15A),
-    Minigame("bob_omb_squad", "Bob-omb Squad", "Variety", (1000, 3000, 5000), "points", 0x156),
+    Minigame(
+        key="which_wiggler",
+        name="Which Wiggler?",
+        category="Puzzle",
+        metric="patterns matched",
+        entry_target=2,
+        performance_targets={"easy": 4, "normal": 7, "hard": 12},
+        collection_targets={"short": 15, "normal": 25, "long": 50},
+        scene_id=0x161,
+    ),
+    Minigame(
+        key="hide_and_boo_seek",
+        name="Hide and Boo Seek",
+        category="Puzzle",
+        metric="rounds cleared",
+        entry_target=2,
+        performance_targets={"easy": 4, "normal": 7, "hard": 10},
+        collection_targets={"short": 12, "normal": 18, "long": 30},
+        scene_id=0x162,
+    ),
+    Minigame(
+        key="puzzle_panel",
+        name="Puzzle Panel",
+        category="Puzzle",
+        metric="puzzles solved",
+        entry_target=2,
+        performance_targets={"easy": 4, "normal": 8, "hard": 12},
+        collection_targets={"short": 8, "normal": 15, "long": 25},
+        scene_id=0x15E,
+    ),
+    Minigame(
+        key="coincentration",
+        name="Coincentration",
+        category="Puzzle",
+        metric="coins uncovered",
+        entry_target=4,
+        performance_targets={"easy": 8, "normal": 12, "hard": 22},
+        collection_targets={"short": 25, "normal": 60, "long": 120},
+        scene_id=0x15C,
+    ),
+    Minigame(
+        key="picture_poker",
+        name="Picture Poker",
+        category="Table",
+        metric="hands won in one visit",
+        entry_target=1,
+        performance_targets={"easy": 2, "normal": 4, "hard": 6},
+        collection_targets={"short": 4, "normal": 8, "long": 12},
+        scene_id=0x15D,
+        table=True,
+    ),
+    Minigame(
+        key="pair_a_gone",
+        name="Pair-a-Gone",
+        category="Table",
+        metric="tables cleared in one visit",
+        entry_target=1,
+        performance_targets={"easy": 1, "normal": 2, "hard": 3},
+        collection_targets={"short": 3, "normal": 5, "long": 8},
+        scene_id=0x15F,
+        table=True,
+    ),
+    Minigame(
+        key="marios_slides",
+        name="Mario's Slides",
+        category="Variety",
+        metric="Stars collected",
+        entry_target=2,
+        performance_targets={"easy": 4, "normal": 7, "hard": 10},
+        collection_targets={"short": 15, "normal": 30, "long": 50},
+        scene_id=0x159,
+    ),
+    Minigame(
+        key="sort_or_splode",
+        name="Sort or 'Splode",
+        category="Variety",
+        metric="Bob-ombs sorted",
+        entry_target=10,
+        performance_targets={"easy": 22, "normal": 35, "hard": 50},
+        collection_targets={"short": 60, "normal": 100, "long": 250},
+        scene_id=0x158,
+    ),
+    Minigame(
+        key="bounce_and_trounce",
+        name="Bounce and Trounce",
+        category="Variety",
+        metric="Fly Guys defeated",
+        entry_target=10,
+        performance_targets={"easy": 15, "normal": 25, "hard": 45},
+        collection_targets={"short": 45, "normal": 80, "long": 120},
+        scene_id=0x15A,
+    ),
+    Minigame(
+        key="bob_omb_squad",
+        name="Bob-omb Squad",
+        category="Variety",
+        metric="points",
+        entry_target=1000,
+        performance_targets={"easy": 10000, "normal": 20000, "hard": 28000},
+        collection_targets={"short": 70000, "normal": 120000, "long": 250000},
+        scene_id=0x156,
+    ),
 )
 SAVE_INDEX_TO_GAME = (4, 0, 5, 6, 7, 1, 8, 9, 10, 11, 2, 12, 13, 14, 15, 16, 17, 3)
 MINIGAME_KEYS = frozenset(game.key for game in MINIGAMES)
 MINIGAME_LOCATION_NAMES = frozenset(
-    game.location_name(tier) for game in MINIGAMES for tier in (*range(3), *CHECK_TYPES)
+    game.location_name(check) for game in MINIGAMES for check in CHECK_TYPES
 )
 
 
@@ -216,30 +372,6 @@ MINIGAME_GUIDES = {
 }
 
 
-def medal_count(options: Mapping[str, Any]) -> int:
-    count = options.get("minigame_medal_tiers", 3)
-    if type(count) is not int or not 1 <= count <= 3:
-        raise ValueError("Invalid NSMBDS minigame medal count.")
-    return count
-
-
-def targets_for_game(game: Minigame, options: Mapping[str, Any]) -> tuple[int, int, int]:
-    """New seeds freeze their targets; older slots retain the default profile."""
-    profile = options.get("minigame_targets")
-    if profile is None:
-        return game.thresholds
-    values = profile.get(game.key) if isinstance(profile, Mapping) else None
-    if (
-        not isinstance(values, (list, tuple))
-        or len(values) != 3
-        or any(type(value) is not int or not 0 < value <= MAX_MINIGAME_RESULT for value in values)
-    ):
-        raise ValueError(f"Invalid medal targets for {game.name}.")
-    if not (values[0] > values[1] > values[2] if game.timed else values[0] < values[1] < values[2]):
-        raise ValueError(f"Medal targets are not ordered for {game.name}.")
-    return tuple(values)
-
-
 def locked_message(game: Minigame) -> str:
     """Preserve the chosen ROM wording and fit long Pass names in its text box."""
     import textwrap
@@ -274,38 +406,6 @@ def seed_fingerprint(seed_name: str, player: int, *, passes_required: bool = Tru
     return hashlib.sha256(f"{domain}\0{seed_name}\0{player}".encode()).digest()[:16]
 
 
-def earned_tiers(
-    game: Minigame, best: int, count: int = 3, targets: tuple[int, int, int] | None = None
-) -> tuple[int, ...]:
-    if type(best) is not int or not 0 < best <= MAX_MINIGAME_RESULT:
-        return ()
-    return tuple(
-        tier
-        for tier, target in enumerate((targets or game.thresholds)[:count])
-        if (best <= target if game.timed else best >= target)
-    )
-
-
-# Catalog order is part of the ROM protocol. Profiles may evolve for new seeds;
-# generated slot data freezes the actual targets used by each seed.
-ENTRY_TARGETS = (3, 1, 1, 2, MAX_MINIGAME_RESULT, 300, 20, MAX_MINIGAME_RESULT, 2, 2, 2, 3, 1, 1, 1, 10, 3, 1000)
-# Every game has distinct targets: a quick success, a practiced run, then a
-# challenge. Card targets stay modest because wins can involve chance/retries.
-# Race targets are 60 Hz frames; lower times mean higher difficulty.
-PERFORMANCE_TARGETS = {
-    "easy": (5, 5, 1, 3, 1170, 450, 30, 1170, 3, 3, 2, 5, 1, 1, 2, 15, 4, 2000),
-    "normal": (10, 12, 2, 6, 1080, 900, 50, 1020, 7, 4, 3, 10, 3, 2, 5, 30, 10, 8000),
-    "hard": (25, 30, 4, 15, 960, 1800, 70, 840, 12, 5, 5, 20, 5, 4, 10, 50, 25, 20000),
-}
-DIFFICULTIES = tuple(PERFORMANCE_TARGETS)
-DIFFICULTY_MODES = (*DIFFICULTIES, "randomized")
-COLLECTION_TARGETS = {
-    "short": (20, 20, 3, 15, 3, 2400, 100, 3, 15, 8, 8, 20, 3, 3, 10, 60, 20, 12000),
-    "normal": (40, 40, 5, 30, 5, 3000, 150, 5, 20, 12, 10, 40, 5, 5, 20, 80, 40, 16000),
-    "long": (80, 80, 8, 60, 8, 6000, 200, 8, 40, 24, 20, 80, 8, 8, 40, 160, 80, 32000),
-}
-
-
 def _option(options: Any, name: str, default: Any = None) -> Any:
     value = options.get(name, default) if isinstance(options, Mapping) else getattr(options, name, default)
     return getattr(value, "value", value)
@@ -315,20 +415,12 @@ def requires_minigame_passes(options: Any) -> bool:
     return bool(_option(options, "minigame_passes", True))
 
 
-def uses_tasks(options: Any) -> bool:
+def validate_minigame_protocol(options: Any) -> None:
     version = _option(options, "minigame_protocol_version")
-    return version != 1 if version is not None else _option(options, "minigame_checks") is not None
-
-
-def protocol_version(options: Any) -> int:
-    version = _option(options, "minigame_protocol_version", 2 if uses_tasks(options) else 1)
-    if type(version) is not int or version not in (1, 2):
-        raise ValueError("Unsupported NSMBDS minigame protocol version. Update the client.")
-    return version
-
-
-def control_size(options: Any) -> int:
-    return MINIGAME_CONTROL_SIZE if protocol_version(options) == 2 else LEGACY_CONTROL_SIZE
+    if version is None and _option(options, "minigame_checks") is not None:
+        version = MINIGAME_PROTOCOL_VERSION
+    if type(version) is not int or version != MINIGAME_PROTOCOL_VERSION:
+        raise ValueError("Unsupported Minigame protocol. Generate a new seed with the current APWorld.")
 
 
 def selected_checks(options: Any) -> tuple[str, ...]:
@@ -340,10 +432,10 @@ def selected_checks(options: Any) -> tuple[str, ...]:
     return tuple(key for key in CHECK_TYPES if key in checks)
 
 
-def _profile(options: Any, option: str, profiles: Mapping[str, Any] | tuple[str, ...], default: str) -> str:
+def _profile(options: Any, option: str, profiles: tuple[str, ...], default: str) -> str:
     value = _option(options, option, default)
     if type(value) is int and 0 <= value < len(profiles):
-        value = tuple(profiles)[value]
+        value = profiles[value]
     if not isinstance(value, str) or value not in profiles:
         raise ValueError(f"{option} must be one of: {', '.join(profiles)}.")
     return value
@@ -363,7 +455,7 @@ def _difficulty_settings(options: Any) -> tuple[str, tuple[str, ...], Mapping[st
     overrides = _option(options, "minigame_difficulty_overrides", {})
     if not isinstance(overrides, Mapping) or not set(overrides) <= MINIGAME_KEYS:
         raise ValueError("Minigame Difficulty Overrides contains an unknown game key.")
-    if any(not isinstance(v, str) or v not in PERFORMANCE_TARGETS for v in overrides.values()):
+    if any(not isinstance(v, str) or v not in DIFFICULTIES for v in overrides.values()):
         raise ValueError("Minigame Difficulty Overrides values must be easy, normal or hard.")
     return difficulty, pool, overrides
 
@@ -389,7 +481,7 @@ def freeze_task_targets(
 ) -> dict[str, dict[str, int]]:
     selected_checks(options)
     difficulty, _pool, overrides = _difficulty_settings(options)
-    length = _profile(options, "minigame_collection_length", COLLECTION_TARGETS, "short")
+    length = _profile(options, "minigame_collection_length", COLLECTION_LENGTHS, "short")
     games = selected_minigames(options)
     if difficulties is None:
         difficulties = _option(options, "minigame_difficulties")
@@ -405,12 +497,11 @@ def freeze_task_targets(
         raise ValueError("Invalid frozen minigame difficulties: each selected game needs easy, normal or hard.")
     return {
         game.key: {
-            "entry": ENTRY_TARGETS[index],
-            "performance": PERFORMANCE_TARGETS[difficulties[game.key]][index],
-            "collection": COLLECTION_TARGETS[length][index],
+            "entry": game.entry_target,
+            "performance": game.performance_targets[difficulties[game.key]],
+            "collection": game.collection_targets[length],
         }
-        for index, game in enumerate(MINIGAMES)
-        if game in games
+        for game in games
     }
 
 
@@ -433,12 +524,7 @@ class MinigameCheck:
 
 
 def checks_for_game(game: Minigame, options: Any) -> tuple[MinigameCheck, ...]:
-    """Read frozen seed targets, with a separate path for existing medal seeds."""
-    if not uses_tasks(options):
-        return tuple(
-            MinigameCheck(MEDALS[tier], MEDALS[tier], target, timed=game.timed)
-            for tier, target in enumerate(targets_for_game(game, options)[: medal_count(options)])
-        )
+    """Read the checks and frozen targets for this seed."""
     keys = selected_checks(options)
     profile = _option(options, "minigame_task_targets")
     if profile is None:

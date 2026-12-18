@@ -16,7 +16,6 @@ from ..client.ui.tracker.minigames_state import build_minigame_snapshot
 from ..data.minigames import (
     DIFFICULTIES,
     MINIGAMES,
-    PERFORMANCE_TARGETS,
     checks_for_game,
     freeze_task_targets,
     generate_minigame_difficulties,
@@ -94,10 +93,10 @@ class TestRandomMinigameGeneration(TestCase):
         self.assertEqual(set(slot["minigame_difficulty_pool"]), {"easy", "normal"})
         self.assertEqual(set(slot["minigame_difficulties"].values()), {"easy", "normal"})
         normal = freeze_task_targets({**RANDOM_OPTIONS, "minigame_difficulty": "normal"})
-        for index, game in enumerate(MINIGAMES):
+        for game in MINIGAMES:
             profile = slot["minigame_difficulties"][game.key]
             targets = slot["minigame_task_targets"][game.key]
-            self.assertEqual(targets["performance"], PERFORMANCE_TARGETS[profile][index])
+            self.assertEqual(targets["performance"], game.performance_targets[profile])
             self.assertEqual(targets["entry"], normal[game.key]["entry"])
             self.assertEqual(targets["collection"], normal[game.key]["collection"])
         state = world.random.getstate()

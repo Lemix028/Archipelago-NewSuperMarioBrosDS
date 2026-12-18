@@ -14,7 +14,7 @@ from ....data.minigames import (
     checks_for_game,
     requires_minigame_passes,
     selected_minigames,
-    uses_tasks,
+    validate_minigame_protocol,
 )
 from ....items import ITEM_TABLE
 from ....locations import LOCATION_TABLE
@@ -51,16 +51,16 @@ class MinigameView:
     best_label: str
     measurement: str
     next_goal: str
-    medals: tuple[MinigameCheckState, ...]
+    checks: tuple[MinigameCheckState, ...]
     collection: str = ""
 
     @property
     def checked(self) -> int:
-        return sum(medal.state == "checked" for medal in self.medals)
+        return sum(check.state == "checked" for check in self.checks)
 
     @property
     def total(self) -> int:
-        return sum(medal.state != "inactive" for medal in self.medals)
+        return sum(check.state != "inactive" for check in self.checks)
 
     @property
     def complete(self) -> bool:
@@ -186,13 +186,11 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
             "muted",
         )
     try:
+        validate_minigame_protocol(data)
         selected = selected_minigames(data)
-        tasks = uses_tasks(data)
         enabled_goals = {game.key: checks_for_game(game, data) for game in selected}
         all_goals = {
             game.key: checks_for_game(game, {**data, "minigame_checks": CHECK_TYPES})
-            if tasks
-            else checks_for_game(game, {**data, "minigame_medal_tiers": 3})
             for game in selected
         }
         if not selected:
@@ -202,7 +200,7 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
 
     handler = getattr(ctx, "client_handler", None)
     status, detail, tone = _connection(ctx, handler)
-    if tasks and tone == "ready":
+    if tone == "ready":
         difficulty = data.get("minigame_difficulty", "normal")
         if difficulty == "randomized":
             pool = data.get("minigame_difficulty_pool", ("easy", "normal", "hard"))
@@ -222,13 +220,13 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
         active |= set(getattr(handler, "_active_locations", ()))
     bests = getattr(handler, "minigame_bests", ())
     totals = getattr(handler, "minigame_totals", ())
-    if tasks and (
+    if (
         not getattr(handler, "_minigame_session_confirmed", True)
         or not getattr(handler, "_minigame_storage_ready", True)
     ):
         bests, totals = (), ()
     native_unlocks = getattr(handler, "minigame_unlocked", 0)
-    passes_required = not tasks or requires_minigame_passes(data)
+    passes_required = requires_minigame_passes(data)
     games = []
     for index in SAVE_INDEX_TO_GAME:
         game = MINIGAMES[index]
@@ -239,7 +237,7 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
         has_pass = ITEM_TABLE[game.item_name][0] in received and not history_pending
         has_access = not passes_required or has_pass
         total = totals[index] if index < len(totals) and type(totals[index]) is int else 0
-        medals = []
+        checks = []
         for check in all_goals[game.key]:
             target = check.target
             location_id = LOCATION_TABLE[check_location_name(game, check)]
@@ -257,11 +255,11 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
             if check.cumulative:
                 unit = "finishes" if game.timed else _unit(index, target)
                 goal = f"{total:,} / {target:,} {unit} total"
-            elif tasks and game.timed and check.key == "entry":
+            elif game.timed and check.key == "entry":
                 goal = "Finish a race"
             elif not game.timed:
                 goal += f" {_unit(index, target)}"
-            medals.append(MinigameCheckState(check.name, target, goal, state, location_id))
+            checks.append(MinigameCheckState(check.name, target, goal, state, location_id))
 
         if not passes_required:
             access, access_detail = "Unlocked", "Minigame Passes disabled"
@@ -275,15 +273,15 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
         if not has_access:
             next_goal = "Receive this game's Pass to play and send checks."
         else:
-            pending = next((medal for medal in medals if medal.state in ("earned", "submitted")), None)
-            next_medal = next((medal for medal in medals if medal.state == "open"), None)
+            pending = next((check for check in checks if check.state in ("earned", "submitted")), None)
+            next_check = next((check for check in checks if check.state == "open"), None)
             if pending:
                 next_goal = f"{pending.name} earned - awaiting server confirmation"
-            elif next_medal:
-                next_goal = f"Next: {next_medal.name} - {next_medal.goal}"
+            elif next_check:
+                next_goal = f"Next: {next_check.name} - {next_check.goal}"
             else:
                 next_goal = (
-                    "All checks confirmed" if any(m.state == "checked" for m in medals) else "No checks in this seed"
+                    "All checks confirmed" if any(m.state == "checked" for m in checks) else "No checks in this seed"
                 )
         measurement = (
             "Completed race - lower is better"
@@ -292,22 +290,21 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
             if game.table
             else "Within one run - higher is better"
         )
-        if tasks:
-            difficulty = data.get("minigame_difficulties", {}).get(
-                game.key, data.get("minigame_difficulty_overrides", {}).get(
-                    game.key, data.get("minigame_difficulty", "normal")
-                )
+        difficulty = data.get("minigame_difficulties", {}).get(
+            game.key, data.get("minigame_difficulty_overrides", {}).get(
+                game.key, data.get("minigame_difficulty", "normal")
             )
-            if "performance" in {c.key for c in enabled_goals[game.key]}:
-                measurement += f". Performance profile: {difficulty}"
-            if any(c.cumulative for c in enabled_goals[game.key]):
-                measurement += (
-                    ". Collection: true wins across visits"
-                    if game.table
-                    else ". Collection: valid finishes across races"
-                    if game.timed
-                    else ". Collection: peaks of completed attempts; reach the result screen to bank progress"
-                )
+        )
+        if "performance" in {c.key for c in enabled_goals[game.key]}:
+            measurement += f". Performance profile: {difficulty}"
+        if any(c.cumulative for c in enabled_goals[game.key]):
+            measurement += (
+                ". Collection: true wins across visits"
+                if game.table
+                else ". Collection: valid finishes across races"
+                if game.timed
+                else ". Collection: peaks of completed attempts; reach the result screen to bank progress"
+            )
         games.append(
             MinigameView(
                 index,
@@ -331,10 +328,10 @@ def build_minigame_snapshot(ctx: Any) -> MinigameSnapshot:
                 "Best visit" if game.table else "Best run",
                 measurement,
                 next_goal,
-                tuple(medals),
+                tuple(checks),
                 (
                     f"Total: {total:,} {'finishes' if game.timed else _unit(index, total)}"
-                    if tasks and any(c.cumulative for c in enabled_goals[game.key])
+                    if any(c.cumulative for c in enabled_goals[game.key])
                     else ""
                 ),
             )

@@ -29,7 +29,11 @@ class TestMinigamePatch(TestCase):
         struct.pack_into("<I", rom, 0x60000 + 0x2133C34 - 0x21226E0, 0xFAFBC3EC)
         struct.pack_into("<I", rom, 0x60000 + 0x213403C - 0x21226E0, 0xFAFB910A)
         struct.pack_into("<I", rom, 0x60000 + 0x21333E0 - 0x21226E0, 0xE92D40F0)
-        return bytes(rom), {"seed_name": "Minigame-patch-test", "player": 2, "options": {"minigames": True}}
+        return bytes(rom), {
+            "seed_name": "Minigame-patch-test",
+            "player": 2,
+            "options": {"minigames": True, "minigame_protocol_version": 2},
+        }
 
     def test_bss_addresses_preserved_and_seed_control_written(self):
         rom, config = self.fixture()
@@ -83,8 +87,11 @@ class TestMinigamePatch(TestCase):
         occupied[control + 200] = 1
         with self.assertRaisesRegex(ValueError, "control block overlaps"):
             patch_minigames(bytes(occupied), config)
-        config["options"] = {"minigames": True}
-        self.assertEqual(struct.unpack_from("<I", patch_minigames(bytes(occupied), config), control + 4)[0], 1)
+    def test_patch_rejects_removed_minigame_protocol(self):
+        rom, config = self.fixture()
+        config["options"]["minigame_protocol_version"] = 1
+        with self.assertRaisesRegex(ValueError, "Unsupported Minigame protocol"):
+            patch_minigames(rom, config)
 
     def test_overlapping_control_and_wrong_hook_signature_rejected(self):
         for offset in (

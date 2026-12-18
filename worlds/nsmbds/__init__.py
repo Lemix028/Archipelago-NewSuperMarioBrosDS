@@ -42,6 +42,7 @@ from .data.minigames import (
     MINIGAMES, MINIGAME_LOCATION_NAMES, MINIGAME_PROTOCOL_VERSION, enabled_mask,
     requires_minigame_passes, seed_fingerprint, selected_minigames,
     checks_for_game, check_location_name, freeze_task_targets, generate_minigame_difficulties,
+    validate_minigame_protocol,
 )
 from .early_powerup_permits import (
     enforce_early_powerup_permits,
@@ -173,7 +174,6 @@ class NSMBDSWorld(World):
         re_gen_passthrough = getattr(self.multiworld, "re_gen_passthrough", {})
         slot_data = re_gen_passthrough.get(self.game, {})
         self._re_gen_slot_data = slot_data
-        self._legacy_minigames = bool(slot_data) and slot_data.get("minigame_protocol_version", 1) == 1
         if slot_data:
             # New seeds carry every option. The top-level fallback keeps older
             # 0.4.x seeds trackable with the options they already exposed.
@@ -196,7 +196,9 @@ class NSMBDSWorld(World):
         self._minigame_task_targets = {}
         if self.options.minigames and not selected_minigames(self.options):
             raise ValueError("Enable at least one game in Minigame Selection, or disable Minigames.")
-        if self.options.minigames and not self._legacy_minigames:
+        if self.options.minigames:
+            if slot_data:
+                validate_minigame_protocol(slot_data)
             stored_difficulties = slot_data.get("minigame_difficulties")
             stored_targets = slot_data.get("minigame_task_targets")
             if slot_data and self.options.minigame_difficulty.current_key == "randomized":
@@ -534,7 +536,7 @@ class NSMBDSWorld(World):
                 entrance_name,
             )
 
-        check_options = self._re_gen_slot_data if self._legacy_minigames else {
+        check_options = {
             "minigame_checks": self.options.minigame_checks.value,
             "minigame_task_targets": self._minigame_task_targets,
         }
@@ -779,7 +781,7 @@ class NSMBDSWorld(World):
             "minigame_passes": passes_required,
             "minigame_selection": sorted(self.options.minigame_selection.value),
             "minigame_item_placement": self.options.minigame_item_placement.value,
-            "minigame_protocol_version": 1 if self._legacy_minigames else MINIGAME_PROTOCOL_VERSION,
+            "minigame_protocol_version": MINIGAME_PROTOCOL_VERSION,
             "minigame_checks": sorted(self.options.minigame_checks.value),
             "minigame_difficulty": self.options.minigame_difficulty.current_key,
             "minigame_difficulty_pool": sorted(self.options.minigame_difficulty_pool.value),
@@ -845,10 +847,6 @@ class NSMBDSWorld(World):
             "death_link_random_effects": sorted(self.options.death_link_random_effects.value),
             "death_link_triggers_on_insured_death": bool(self.options.death_link_triggers_on_insured_death.value),
         }
-        if self._legacy_minigames:
-            for name in ("minigame_medal_tiers", "minigame_targets"):
-                if name in self._re_gen_slot_data:
-                    slot_data[name] = self._re_gen_slot_data[name]
         if self.individual_gate_tiers:
             slot_data["individual_gate_tiers"] = dict(self.individual_gate_tiers)
         if self.vanilla_gate_tiers:

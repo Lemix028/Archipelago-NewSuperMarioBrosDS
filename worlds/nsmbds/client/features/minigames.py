@@ -1,4 +1,4 @@
-"""Native minigame synchronization, durable task progress and legacy medals."""
+"""Native minigame synchronization, durable task progress."""
 
 from __future__ import annotations
 
@@ -7,23 +7,18 @@ import struct
 from uuid import uuid4
 
 from ...data.minigames import (
-    LEGACY_CONTROL_SIZE,
     MAX_COLLECTION_RESULT,
     MAX_MINIGAME_RESULT,
     MINIGAME_CONTROL,
     MINIGAME_CONTROL_SIZE,
     MINIGAME_MAGIC,
+    MINIGAME_PROTOCOL_VERSION,
     MINIGAMES,
     check_location_name,
     checks_for_game,
-    earned_tiers,
     enabled_mask,
-    medal_count,
-    protocol_version,
     requires_minigame_passes,
-    selected_minigames,
-    targets_for_game,
-    uses_tasks,
+    validate_minigame_protocol,
 )
 from ...items import ITEM_TABLE
 from ...locations import LOCATION_TABLE
@@ -78,15 +73,14 @@ class MinigameMixin:
             return
         self._minigame_journal_dirty = True
 
-    def _configure_minigame_tasks(self, ctx):
+    def _configure_minigames(self, ctx):
         # Historical storage namespaces stay stable when the UI is renamed.
         data = ctx.slot_data or {}
         token = data.get("minigame_seed", "")
         token = token if isinstance(token, str) else ""
         identity = (token, getattr(ctx, "team", 0), ctx.slot)
-        if identity != self._minigame_identity or not self._minigame_is_tasks:
+        if identity != self._minigame_identity:
             self._initialize_minigames()
-            self._minigame_is_tasks = True
             self._minigame_identity = identity
         # A new server save can reuse the exact same deterministic seed. Wait
         # for its persistent session ID before loading any local fallback.
@@ -109,7 +103,7 @@ class MinigameMixin:
         self._minigame_storage_requested = False
         self._minigame_storage_sent.clear()
 
-    def _handle_minigame_task_storage(self, cmd, args):
+    def _handle_minigame_storage(self, cmd, args):
         values = args.get("keys", {}) if cmd == "Retrieved" else {args.get("key"): args.get("value")}
         if not isinstance(values, dict):
             return
@@ -153,7 +147,7 @@ class MinigameMixin:
     def _minigame_session_marker(self):
         return bytes.fromhex(self._minigame_session_id)[:8]
 
-    async def _poll_minigame_tasks(self, ctx, *, server_connected):
+    async def _poll_minigames(self, ctx, *, server_connected):
         from worlds._bizhawk import guarded_write, read
 
         data = ctx.slot_data or {}
@@ -175,10 +169,10 @@ class MinigameMixin:
             return active
         try:
             mask = enabled_mask(data)
-            version = protocol_version(data)
+            validate_minigame_protocol(data)
             goals = {i: checks_for_game(game, data) for i, game in enumerate(MINIGAMES) if mask & (1 << i)}
             expected_seed = bytes.fromhex(data.get("minigame_seed", ""))
-            if not mask or version != 2 or len(expected_seed) != 16:
+            if not mask or len(expected_seed) != 16:
                 raise ValueError("Missing games, protocol or seed fingerprint.")
         except (ValueError, TypeError) as exc:
             self.minigame_status = "Invalid Minigame seed configuration"
@@ -189,7 +183,7 @@ class MinigameMixin:
         if (
             len(block) != MINIGAME_CONTROL_SIZE
             or block[:4] != MINIGAME_MAGIC
-            or struct.unpack_from("<II", block, 4) != (2, mask)
+            or struct.unpack_from("<II", block, 4) != (MINIGAME_PROTOCOL_VERSION, mask)
             or block[112:128] != expected_seed
         ):
             self.minigame_status = "ROM/seed mismatch - regenerate patch and cold boot"
@@ -358,7 +352,6 @@ class MinigameMixin:
         self._minigame_journal_dirty = False
         self.minigame_totals = [0] * len(MINIGAMES)
         self._minigame_claims = {"allocator": 0, "score": 0, "card": 0}
-        self._minigame_is_tasks = False
         self._minigame_storage_pending = set()
         self._minigame_storage_ready = False
         self._minigame_session_key = None
@@ -367,216 +360,13 @@ class MinigameMixin:
         self._minigame_session_confirmed = False
         self._minigame_session_error = False
 
-    def _configure_minigames(self, ctx):
-        data = ctx.slot_data or {}
-        if uses_tasks(data):
-            self._configure_minigame_tasks(ctx)
-            return
-        token = data.get("minigame_seed", "")
-        token = token if isinstance(token, str) else ""
-        identity = (token, getattr(ctx, "team", 0), ctx.slot)
-        if identity != self._minigame_identity:
-            self._initialize_minigames()
-            self._minigame_identity = identity
-            if data.get("minigames") and len(token) == 32:
-                try:
-                    import Utils
-
-                    saved = Utils.persistent_load().get("nsmbds", {}).get(self._minigame_journal_key(), [])
-                    if isinstance(saved, list) and len(saved) == len(MINIGAMES):
-                        self.minigame_bests = [value if quality(i, value) else 0 for i, value in enumerate(saved)]
-                except (OSError, ValueError, TypeError):
-                    logger.exception("Could not restore Minigame results.")
-        try:
-            games = selected_minigames(data)
-        except ValueError:
-            games = ()  # The ROM poll reports invalid seed configuration.
-        self._minigame_storage_keys = (
-            {
-                f"nsmbds_arcade_v1_{token}_{identity[1]}_{identity[2]}_{i}": i
-                for i, game in enumerate(MINIGAMES)
-                if game in games
-            }
-            if len(token) == 32
-            else {}
-        )
-        self._minigame_storage_requested = False
-        self._minigame_storage_sent.clear()
-
     def _minigame_journal_key(self):
-        key = ("arcade_v2_" if self._minigame_is_tasks else "arcade_v1_") + "_".join(map(str, self._minigame_identity))
-        return f"{key}_{self._minigame_session_id}" if self._minigame_is_tasks else key
+        token, team, slot = self._minigame_identity
+        return f"arcade_v2_{token}_{team}_{slot}_{self._minigame_session_id}"
 
     def _persist_minigame_bests(self):
         import Utils
 
-        if self._minigame_is_tasks and not self._minigame_session_confirmed:
+        if not self._minigame_session_confirmed:
             raise ValueError("Cannot save minigame progress before confirming the server session.")
-        saved = self._task_progress_values() if self._minigame_is_tasks else list(self.minigame_bests)
-        Utils.persistent_store("nsmbds", self._minigame_journal_key(), saved, force_store=True)
-
-    def _handle_minigame_storage(self, cmd, args):
-        if self._minigame_is_tasks:
-            self._handle_minigame_task_storage(cmd, args)
-            return
-        values = args.get("keys", {}) if cmd == "Retrieved" else {args.get("key"): args.get("value")}
-        changed = False
-        for key, value in values.items():
-            i = self._minigame_storage_keys.get(key)
-            if i is not None and type(value) is int and 0 < value <= MAX_RESULT:
-                if value > quality(i, self.minigame_bests[i]):
-                    self.minigame_bests[i] = raw_result(i, value)
-                    changed = True
-        if changed:
-            self._minigame_journal_dirty = True
-
-    async def _poll_minigames(self, ctx, *, server_connected):
-        if uses_tasks(ctx.slot_data or {}):
-            return await self._poll_minigame_tasks(ctx, server_connected=server_connected)
-        return await self._poll_minigames_legacy(ctx, server_connected=server_connected)
-
-    async def _poll_minigames_legacy(self, ctx, *, server_connected):
-        from worlds._bizhawk import guarded_write, read
-
-        data = ctx.slot_data or {}
-        enabled = bool(data.get("minigames"))
-        requests = [(0x85990, 4, DOMAIN)]
-        if enabled:
-            requests.append((MINIGAME_CONTROL, LEGACY_CONTROL_SIZE, DOMAIN))
-        result = await read(ctx.bizhawk_ctx, requests)
-        if len(result) != len(requests) or len(result[0]) != 4:
-            raise ValueError("Incomplete game mode read.")
-        mode = int.from_bytes(result[0], "little")
-        active = mode == 1
-        if active != self._minigame_was_active:
-            # No Story death/timer baselines survive an overlay-mode switch.
-            self._last_lives = self._last_timer = None
-            self._last_insured_death_sequence = None
-            self._last_return_to_map_death_sequence = None
-            self._in_level_grace_polls = 0
-        self._minigame_was_active = active
-        if not enabled:
-            self.minigame_status = "Disabled"
-            return active
-        block = bytes(result[1])
-        try:
-            expected_seed = bytes.fromhex(data.get("minigame_seed", ""))
-        except (TypeError, ValueError):
-            expected_seed = b""
-        try:
-            mask = enabled_mask(data)
-            count = medal_count(data)
-            targets = {i: targets_for_game(game, data) for i, game in enumerate(MINIGAMES) if mask & (1 << i)}
-            if not mask:
-                raise ValueError("No selected Minigame games.")
-        except ValueError as exc:
-            self.minigame_status = "Invalid Minigame seed configuration"
-            if self._should_log_watcher_issue("minigame-config"):
-                logger.error("Invalid Minigame seed configuration: %s", exc)
-            return active
-        valid = (
-            len(block) == LEGACY_CONTROL_SIZE
-            and block[:4] == MINIGAME_MAGIC
-            and struct.unpack_from("<II", block, 4) == (1, mask)
-            and len(expected_seed) == 16
-            and block[112:128] == expected_seed
-        )
-        if not valid:
-            self.minigame_status = "ROM/seed mismatch - regenerate patch and cold boot"
-            if self._should_log_watcher_issue("minigame-protocol"):
-                logger.error("Minigame ROM protocol or seed mismatch. Regenerate the seed patch and cold boot.")
-            return active
-        self.minigame_status = (
-            "Waiting for item history" if self._awaiting_item_history else "Playing" if active else "Ready"
-        )
-        # Full server history owns passes; consumed-item cursors own consumables.
-        received_unlock = 0
-        if server_connected and not self._awaiting_item_history:
-            received = {item.item for item in ctx.items_received}
-            unlock = sum(
-                1 << i
-                for i, game in enumerate(MINIGAMES)
-                if mask & (1 << i) and ITEM_TABLE[game.item_name][0] in received
-            )
-            received_unlock = unlock
-            if unlock != struct.unpack_from("<I", block, 12)[0]:
-                written = await guarded_write(
-                    ctx.bizhawk_ctx,
-                    [(MINIGAME_CONTROL + 12, list(struct.pack("<I", unlock)), DOMAIN)],
-                    [
-                        (MINIGAME_CONTROL, list(block[:12]), DOMAIN),
-                        (MINIGAME_CONTROL + 112, list(expected_seed), DOMAIN),
-                    ],
-                )
-                if not written:
-                    unlock = struct.unpack_from("<I", block, 12)[0] & mask
-            self.minigame_unlocked = unlock
-        else:
-            self.minigame_unlocked = struct.unpack_from("<I", block, 12)[0] & mask
-        native = struct.unpack_from("<18I", block, 16)
-        changed = False
-        restore = []
-        guards = [(MINIGAME_CONTROL, list(block[:12]), DOMAIN), (MINIGAME_CONTROL + 112, list(expected_seed), DOMAIN)]
-        for i in range(len(MINIGAMES)):
-            if not mask & (1 << i):
-                continue
-            if quality(i, native[i]) > quality(i, self.minigame_bests[i]):
-                self.minigame_bests[i] = native[i]
-                changed = True
-            elif quality(i, self.minigame_bests[i]) > quality(i, native[i]):
-                # Compare the observed word too: do not clobber a concurrent result.
-                offset = MINIGAME_CONTROL + 16 + i * 4
-                restore.append((offset, list(struct.pack("<I", self.minigame_bests[i])), DOMAIN))
-                guards.append((offset, list(struct.pack("<I", native[i])), DOMAIN))
-        if changed:
-            self._minigame_journal_dirty = True
-        if self._minigame_journal_dirty:
-            # Retain dirty state through disk errors, even when the next RAM
-            # snapshot has the same result. Never bypass a failed journal.
-            try:
-                self._persist_minigame_bests()
-            except (OSError, ValueError, TypeError):
-                self.minigame_status = "Saving results failed - checks paused"
-                raise
-            self._minigame_journal_dirty = False
-        if restore:
-            await guarded_write(ctx.bizhawk_ctx, restore, guards)
-        if not server_connected or self._awaiting_item_history:
-            return active
-        if self._minigame_storage_keys and not self._minigame_storage_requested:
-            keys = list(self._minigame_storage_keys)
-            await ctx.send_msgs([{"cmd": "SetNotify", "keys": keys}, {"cmd": "Get", "keys": keys}])
-            self._minigame_storage_requested = True
-        updates = []
-        for key, i in self._minigame_storage_keys.items():
-            value = quality(i, self.minigame_bests[i])
-            if value > self._minigame_storage_sent.get(key, 0):
-                updates.append(
-                    {
-                        "cmd": "Set",
-                        "key": key,
-                        "default": 0,
-                        "want_reply": True,
-                        "operations": [{"operation": "max", "value": value}],
-                    }
-                )
-        if updates:
-            await ctx.send_msgs(updates)
-            for update in updates:
-                self._minigame_storage_sent[update["key"]] = update["operations"][0]["value"]
-        checks = []
-        for i, game in enumerate(MINIGAMES):
-            if received_unlock & (1 << i):
-                for tier in earned_tiers(game, self.minigame_bests[i], count, targets[i]):
-                    loc = LOCATION_TABLE[game.location_name(tier)]
-                    if (
-                        loc not in self._sent_locations
-                        and loc not in getattr(ctx, "checked_locations", ())
-                        and self._is_location_active(ctx, game.location_name(tier), loc)
-                    ):
-                        checks.append(loc)
-        if checks and await self._send_location_checks(ctx, checks):
-            self._sent_locations.update(checks)
-            self._observed_locations.update(checks)
-            logger.info("Minigame medals: %d new check(s).", len(checks))
-        return active
+        Utils.persistent_store("nsmbds", self._minigame_journal_key(), self._task_progress_values(), force_store=True)

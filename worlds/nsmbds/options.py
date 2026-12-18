@@ -71,14 +71,18 @@ class MinigamePasses(DefaultOnToggle):
 
 
 class MinigameSelection(OptionSet):
-    """Select the supported singleplayer minigames"""
+    """Select the supported singleplayer minigames.
+
+    Warning: Snowball Slalom is very difficult to control in BizHawk.
+    In Balloon Racing, hold M in BizHawk to simulate blowing without a physical microphone.
+    """
     display_name = "Minigame Selection"
     valid_keys = MINIGAME_KEYS
     default = MINIGAME_KEYS
 
 
 class MinigameChecks(OptionSet):
-    """Choose tasks independently: entry (a first success), performance (one good run/visit),
+    """Choose tasks independently: entry (a first success and very easy check), performance (one good run/visit),
     collection (progress across completed attempts). All three give 54 checks with all 18 games.
     Each selected type adds one check per selected game.
     """
@@ -93,7 +97,7 @@ class MinigameDifficulty(Choice):
     easy: A quick success while learning the controls.
     normal: A moderate challenge with some practice.
     hard: A demanding result requiring a strong run or more card-game wins.
-    randomized: Randomized difficulty.
+    randomized: Randomized difficulty per minigame.
     """
     display_name = "Minigame Difficulty"
     option_easy = 0
@@ -112,7 +116,12 @@ class MinigameDifficultyPool(OptionSet):
 
 
 class MinigameCollectionLength(Choice):
-    """Collection targets: short, normal or long."""
+    """Sets how much progress you need for each Collection check.
+
+    Progress adds up across attempts, such as points, wins or race finishes.
+    Short has the lowest target, Normal the standard target and Long the highest.
+    Long is still tried to be achievable in a reasonable time.
+    """
     display_name = "Minigame Collection Length"
     option_short = 0
     option_normal = 1

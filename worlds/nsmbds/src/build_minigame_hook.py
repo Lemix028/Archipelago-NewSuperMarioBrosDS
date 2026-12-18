@@ -54,10 +54,8 @@ def assemble(source, address):
     return bytes(ks.asm(source, address)[0])
 
 
-def build(protocol=2):
-    if protocol not in (1, 2):
-        raise ValueError("Unsupported minigame hook protocol")
-    code = bytearray(0xD00 if protocol == 2 else 0x780)
+def build():
+    code = bytearray(0xD00)
 
     def put(offset, source, limit=0x100):
         raw = assemble(source, BASE + offset)
@@ -79,51 +77,11 @@ def build(protocol=2):
     """,
     )
     put(
-        0x100,
-        SAVE
-        + f"""
-        bl {lookup}; cmp r0, #4; beq race; cmp r0, #7; bne done
-      race: ldr r1, =0x02104384; ldr r1, [r1]; add r1, r1, #0x2500
-        ldr r1, [r1, #12]; mov r2, #1; bl {best}
-      done: {RESTORE}
-        push {{r4, r5, r6, lr}}; b 0x020b92d0
-    """,
-    )
-    put(
-        0x200,
-        SAVE
-        + f"""
-        bl {lookup}; cmp r0, #2; beq card; cmp r0, #12; bne other_card
-        /* Poker's draw/refund path also increments its vanilla star field.
-           Only the actual winning-hand caller may increment our win count. */
-        ldr r1, [sp, #60]; ldr r2, =0x020cd93c
-        cmp r1, r2; bne done; b card
-      other_card:
-        cmp r0, #13; bne done
-      card: mov r4, r0; bl 0x020b921c
-        add r0, r0, #1; ldr r1, [sp, #12]; cmp r0, r1; bne done
-        ldr r3, ={CONTROL}; ldr r1, [r3, #88]; add r1, r1, #1
-        str r1, [r3, #88]; mov r0, r4; mov r2, #0; bl {best}
-      done: {RESTORE}
-        push {{r4, r5, lr}}; b 0x020b9150
-    """,
-    )
-    put(
-        0x300,
-        "str r4, [r0];"
-        + SAVE
-        + f"""
-        ldr r0, ={CONTROL}; ldr r1, [r0]; ldr r2, =0x474d5041
-        cmp r1, r2; moveq r1, #0; streq r1, [r0, #88]
-        {RESTORE} b 0x020bb3f8
-    """,
-    )
-    put(
         0x500,
         f"""
         ldr r2, =0x02085990; ldr r2, [r2]; cmp r2, #1; bne invalid
         ldr r3, ={CONTROL}; ldr r2, [r3]; ldr r12, =0x474d5041
-        cmp r2, r12; bne invalid; ldr r2, [r3, #4]; cmp r2, #{protocol}; bne invalid
+        cmp r2, r12; bne invalid; ldr r2, [r3, #4]; cmp r2, #2; bne invalid
         ldr r1, =0x02104384; ldr r1, [r1]
         ldr r2, =0x02000000; cmp r1, r2; blo invalid
         ldr r2, =0x023fd000; cmp r1, r2; bhs invalid
@@ -151,118 +109,117 @@ def build(protocol=2):
     )
     code[0x700:0x712] = bytes(SAVE_ORDER)
     struct.pack_into("<18H", code, 0x714, *SCENES)
-    if protocol == 2:
-        # Claim IDs and totals are restored together by the client. Active IDs
-        # stay in the savestate: replaying a claimed attempt cannot add it twice.
-        put(
-            0x100,
-            SAVE
-            + f"""
-            bl {lookup}; cmp r0, #0; blt done
-            bl {BASE + 0x800}
-          done: {RESTORE}
-            push {{r4, r5, r6, lr}}; b 0x020b92d0
-        """,
-        )
-        put(
-            0x200,
-            SAVE
-            + f"""
-            /* Count only the three actual win callers. Native stars can fall
-               on losses, rise on Poker refunds, and stop rising at 9999. */
-            bl {lookup}; cmp r0, #2; beq memory; cmp r0, #12; beq poker
-            cmp r0, #13; bne done
-            ldr r2, =0x020dc6c0; b caller
-          memory: ldr r2, =0x020d980c; b caller
-          poker: ldr r2, =0x020cd93c
-          caller: ldr r1, [sp, #60]; cmp r1, r2; bne done
-            mov r4, r0; bl {BASE + 0xA00}
-          done: {RESTORE}
-            push {{r4, r5, lr}}; b 0x020b9150
-        """,
-        )
-        put(
-            0x300,
-            "str r4, [r0];"
-            + SAVE
-            + f"""
-            ldr r3, ={CONTROL}; ldr r1, [r3]; ldr r2, =0x474d5041
-            cmp r1, r2; bne done
-            ldr r1, [r3, #4]; cmp r1, #2; bne done
-            mov r1, #0; str r1, [r3, #88]
-            bl {BASE + 0xB00}; str r0, [r3, #212]
-          done: {RESTORE} b 0x020bb3f8
-        """,
-        )
-        put(
-            0x800,
-            f"""
-            cmp r0, #2; bxeq lr; cmp r0, #12; bxeq lr; cmp r0, #13; bxeq lr
-            push {{r4, r5, r6, lr}}; mov r4, r0
-            ldr r1, =0x02104384; ldr r1, [r1]; add r1, r1, #0x2500
-            ldr r5, [r1, #20]; cmp r5, #0; ble done
-            ldr r2, =1000000; cmp r5, r2; bhi done
-            mov r6, r5
-            cmp r4, #4; beq race; cmp r4, #7; bne claim
-          race: ldr r1, [r1, #12]; cmp r1, #0; ble done
-            cmp r1, r2; bhi done
-            mov r2, #1; bl {best}; mov r6, #1
-          claim: ldr r3, ={CONTROL}
-            ldr r1, [r3, #204]; ldr r2, [r3, #208]
-            cmp r1, r2; bls done
-            str r1, [r3, #208]
-            add r2, r3, #128; add r2, r2, r4, lsl #2
-            ldr r1, [r2]; add r1, r1, r6
-            ldr r0, =1000000000; cmp r1, r0; movhi r1, r0
-            str r1, [r2]
-          done: pop {{r4, r5, r6, pc}}
-        """,
-            0x200,
-        )
-        put(
-            0xA00,
-            f"""
-            ldr r3, ={CONTROL}; ldr r0, [r3, #212]; cmp r0, #0; bxeq lr
-            /* The live win ordinal rolls back with savestates. The claimed
-               ordinal is restored by the client and suppresses replays. */
-            ldr r1, [r3, #88]; ldr r2, =1000000; cmp r1, r2; bxhs lr
-            add r1, r1, #1; str r1, [r3, #88]
-            ldr r2, [r3, #216]; cmp r0, r2; bxlo lr; bhi accept
-            ldr r2, [r3, #220]; cmp r1, r2; bxls lr
-          accept: str r0, [r3, #216]; str r1, [r3, #220]
-            str r1, [r3, #92]; mov r5, r1
-            add r2, r3, #128; add r2, r2, r4, lsl #2
-            ldr r1, [r2]; ldr r0, =1000000000; cmp r1, r0
-            addlo r1, r1, #1; str r1, [r2]
-            mov r1, r5; mov r0, r4; mov r2, #0; b {best}
-        """,
-        )
-        put(
-            0xB00,
-            """
-            ldr r0, [r3, #200]; mvn r1, #0; cmp r0, r1
-            addlo r0, r0, #1; str r0, [r3, #200]; str r0, [r3, #204]; bx lr
-        """,
-        )
-        put(
-            0xC00,
-            SAVE
-            + f"""
-            ldr r0, [sp, #8]; cmp r0, #0; bne done
-            bl {lookup}; cmp r0, #0; blt done
-            cmp r0, #2; beq done; cmp r0, #12; beq done; cmp r0, #13; beq done
-            bl {BASE + 0xB00}
-          done: {RESTORE}
-            push {{r4, lr}}; b 0x020b93dc
-        """,
-        )
+    # Claim IDs and totals are restored together by the client. Active IDs
+    # stay in the savestate: replaying a claimed attempt cannot add it twice.
+    put(
+        0x100,
+        SAVE
+        + f"""
+        bl {lookup}; cmp r0, #0; blt done
+        bl {BASE + 0x800}
+      done: {RESTORE}
+        push {{r4, r5, r6, lr}}; b 0x020b92d0
+    """,
+    )
+    put(
+        0x200,
+        SAVE
+        + f"""
+        /* Count only the three actual win callers. Native stars can fall
+           on losses, rise on Poker refunds, and stop rising at 9999. */
+        bl {lookup}; cmp r0, #2; beq memory; cmp r0, #12; beq poker
+        cmp r0, #13; bne done
+        ldr r2, =0x020dc6c0; b caller
+      memory: ldr r2, =0x020d980c; b caller
+      poker: ldr r2, =0x020cd93c
+      caller: ldr r1, [sp, #60]; cmp r1, r2; bne done
+        mov r4, r0; bl {BASE + 0xA00}
+      done: {RESTORE}
+        push {{r4, r5, lr}}; b 0x020b9150
+    """,
+    )
+    put(
+        0x300,
+        "str r4, [r0];"
+        + SAVE
+        + f"""
+        ldr r3, ={CONTROL}; ldr r1, [r3]; ldr r2, =0x474d5041
+        cmp r1, r2; bne done
+        ldr r1, [r3, #4]; cmp r1, #2; bne done
+        mov r1, #0; str r1, [r3, #88]
+        bl {BASE + 0xB00}; str r0, [r3, #212]
+      done: {RESTORE} b 0x020bb3f8
+    """,
+    )
+    put(
+        0x800,
+        f"""
+        cmp r0, #2; bxeq lr; cmp r0, #12; bxeq lr; cmp r0, #13; bxeq lr
+        push {{r4, r5, r6, lr}}; mov r4, r0
+        ldr r1, =0x02104384; ldr r1, [r1]; add r1, r1, #0x2500
+        ldr r5, [r1, #20]; cmp r5, #0; ble done
+        ldr r2, =1000000; cmp r5, r2; bhi done
+        mov r6, r5
+        cmp r4, #4; beq race; cmp r4, #7; bne claim
+      race: ldr r1, [r1, #12]; cmp r1, #0; ble done
+        cmp r1, r2; bhi done
+        mov r2, #1; bl {best}; mov r6, #1
+      claim: ldr r3, ={CONTROL}
+        ldr r1, [r3, #204]; ldr r2, [r3, #208]
+        cmp r1, r2; bls done
+        str r1, [r3, #208]
+        add r2, r3, #128; add r2, r2, r4, lsl #2
+        ldr r1, [r2]; add r1, r1, r6
+        ldr r0, =1000000000; cmp r1, r0; movhi r1, r0
+        str r1, [r2]
+      done: pop {{r4, r5, r6, pc}}
+    """,
+        0x200,
+    )
+    put(
+        0xA00,
+        f"""
+        ldr r3, ={CONTROL}; ldr r0, [r3, #212]; cmp r0, #0; bxeq lr
+        /* The live win ordinal rolls back with savestates. The claimed
+           ordinal is restored by the client and suppresses replays. */
+        ldr r1, [r3, #88]; ldr r2, =1000000; cmp r1, r2; bxhs lr
+        add r1, r1, #1; str r1, [r3, #88]
+        ldr r2, [r3, #216]; cmp r0, r2; bxlo lr; bhi accept
+        ldr r2, [r3, #220]; cmp r1, r2; bxls lr
+      accept: str r0, [r3, #216]; str r1, [r3, #220]
+        str r1, [r3, #92]; mov r5, r1
+        add r2, r3, #128; add r2, r2, r4, lsl #2
+        ldr r1, [r2]; ldr r0, =1000000000; cmp r1, r0
+        addlo r1, r1, #1; str r1, [r2]
+        mov r1, r5; mov r0, r4; mov r2, #0; b {best}
+    """,
+    )
+    put(
+        0xB00,
+        """
+        ldr r0, [r3, #200]; mvn r1, #0; cmp r0, r1
+        addlo r0, r0, #1; str r0, [r3, #200]; str r0, [r3, #204]; bx lr
+    """,
+    )
+    put(
+        0xC00,
+        SAVE
+        + f"""
+        ldr r0, [sp, #8]; cmp r0, #0; bne done
+        bl {lookup}; cmp r0, #0; blt done
+        cmp r0, #2; beq done; cmp r0, #12; beq done; cmp r0, #13; beq done
+        bl {BASE + 0xB00}
+      done: {RESTORE}
+        push {{r4, lr}}; b 0x020b93dc
+    """,
+    )
     # Tail-call the original ARM -> Thumb transition, preserving its link.
     menu = assemble(
         SAVE
         + f"""
         ldr r3, ={CONTROL}; ldr r2, [r3]; ldr r12, =0x474d5041
         cmp r2, r12; bne allow
-        ldr r2, [r3, #4]; cmp r2, #{protocol}; bne deny
+        ldr r2, [r3, #4]; cmp r2, #2; bne deny
         mov r2, r1, lsr #8; and r2, r2, #255; cmp r2, #18; bhs allow
         ldr r12, =map; ldrb r2, [r12, r2]
         ldr r12, =scenes; add r12, r12, r2, lsl #1; ldrh r12, [r12]
@@ -346,7 +303,7 @@ def build(protocol=2):
         0x800,
         f"""
         ldr r3, ={CONTROL}; ldr r1, [r3]; ldr r2, =0x474d5041
-        cmp r1, r2; bne normal; ldr r1, [r3, #4]; cmp r1, #{protocol}; bne normal
+        cmp r1, r2; bne normal; ldr r1, [r3, #4]; cmp r1, #2; bne normal
         ldr r1, =0x0213b344; ldr r1, [r1]; cmp r1, #1; bne normal
         ldr r1, =0x02139604; ldrb r2, [r1, #3]; cmp r2, #18; bhs normal
         ldr r12, =map; ldrb r0, [r12, r2]

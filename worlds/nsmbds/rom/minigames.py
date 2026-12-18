@@ -8,11 +8,12 @@ import struct
 from ..data.minigames import (
     MINIGAME_CONTROL,
     MINIGAME_MAGIC,
-    control_size,
+    MINIGAME_CONTROL_SIZE,
+    MINIGAME_PROTOCOL_VERSION,
     enabled_mask,
-    protocol_version,
     requires_minigame_passes,
     seed_fingerprint,
+    validate_minigame_protocol,
 )
 from ..data.patch_protocol import PATCH_MARKER_ROM_OFFSET
 from .level_randomization import _overlay_entry_offset, decompress_code_overlay
@@ -31,27 +32,20 @@ def patch_minigames(rom: bytes, payload: dict) -> bytes:
     mask = enabled_mask(options)
     if not mask:
         return rom
-    protocol = protocol_version(options)
-    size_control = control_size(options)
-    if protocol == 1:
-        from . import minigame_hook_v1
-
-        gameplay, menu = minigame_hook_v1.GAMEPLAY_CODE, minigame_hook_v1.MENU_CODE
-    else:
-        gameplay, menu = GAMEPLAY_CODE, MENU_CODE
+    validate_minigame_protocol(options)
     patched = bytearray(rom)
     arm9_offset, _, arm9_address = struct.unpack_from("<III", rom, 0x20)
     if arm9_address != 0x02000000:
         raise ValueError("Unsupported Minigame ARM9 address.")
     control_offset = arm9_offset + MINIGAME_CONTROL
-    if len(rom[control_offset : control_offset + size_control]) != size_control or any(
-        rom[control_offset : control_offset + size_control]
+    if len(rom[control_offset : control_offset + MINIGAME_CONTROL_SIZE]) != MINIGAME_CONTROL_SIZE or any(
+        rom[control_offset : control_offset + MINIGAME_CONTROL_SIZE]
     ):
         raise ValueError("Minigame control block overlaps existing ARM9 code.")
-    control = bytearray(size_control)
+    control = bytearray(MINIGAME_CONTROL_SIZE)
     control[:4] = MINIGAME_MAGIC
-    passes_required = protocol == 1 or requires_minigame_passes(options)
-    struct.pack_into("<III", control, 4, protocol, mask, 0 if passes_required else mask)
+    passes_required = requires_minigame_passes(options)
+    struct.pack_into("<III", control, 4, MINIGAME_PROTOCOL_VERSION, mask, 0 if passes_required else mask)
     control[112:128] = seed_fingerprint(
         str(payload["seed_name"]), int(payload["player"]), passes_required=passes_required
     )
@@ -63,19 +57,19 @@ def patch_minigames(rom: bytes, payload: dict) -> bytes:
         (
             128,
             GAMEPLAY_ADDRESS,
-            gameplay,
+            GAMEPLAY_CODE,
             (
                 (0x020B949C, bytes.fromhex("10402de9"), 0),
                 (0x020B92CC, bytes.fromhex("70402de9"), 0x100),
                 (0x020B914C, bytes.fromhex("30402de9"), 0x200),
                 (0x020BB3F4, bytes.fromhex("004080e5"), 0x300),
-                *(((0x020B93D8, bytes.fromhex("10402de9"), 0xC00),) if protocol == 2 else ()),
+                (0x020B93D8, bytes.fromhex("10402de9"), 0xC00),
             ),
         ),
         (
             130,
             MENU_ADDRESS,
-            menu,
+            MENU_CODE,
             (
                 (0x02133C34, bytes.fromhex("ecc3fbfa"), 0),
                 (0x0213403C, bytes.fromhex("0a91fbfa"), 0x200),

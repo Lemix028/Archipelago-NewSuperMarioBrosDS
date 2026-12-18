@@ -147,7 +147,7 @@ class _GameRow(MDBoxLayout):
             "locked": "Locked",
         }
         goals = []
-        for check in game.medals:
+        for check in game.checks:
             if check.state == "inactive":
                 continue
             color = GREEN if check.state == "checked" else LOCKED_COLOR if check.state == "locked" else GREY

@@ -99,26 +99,27 @@ class TestTaskGeneration(TestCase):
                         "Reaching a difficulty target must not also complete a harder target",
                     )
 
-    def test_tracker_reconstructs_frozen_tasks_and_legacy_medal_ids(self):
+    def test_tracker_reconstructs_frozen_tasks(self):
         original = setup_multiworld(NSMBDSWorld, seed=123, options={"minigames": True})
         slot = original.worlds[1].fill_slot_data()
         slot["minigame_task_targets"]["wanted"]["performance"] = 99
-        for legacy in (False, True):
-            data = dict(slot)
-            if legacy:
-                data["minigame_protocol_version"] = 1
-                data["minigame_medal_tiers"] = 2
-                data["options"] = {k: v for k, v in slot["options"].items() if not k.startswith("minigame_")}
-                data["options"]["minigame_medal_tiers"] = 2
-            mw = setup_multiworld(NSMBDSWorld, steps=(), seed=999)
-            mw.re_gen_passthrough = {NSMBDSWorld.game: data}
-            for step in gen_steps:
-                call_all(mw, step)
-            names = {loc.name for loc in mw.get_locations(1) if loc.name.startswith("Minigame - ")}
-            self.assertEqual(len(names), 36 if legacy else 54)
-            self.assertIn(MINIGAMES[0].location_name(0 if legacy else "entry"), names)
-            if not legacy:
-                self.assertEqual(mw.worlds[1].fill_slot_data()["minigame_task_targets"]["wanted"]["performance"], 99)
+        mw = setup_multiworld(NSMBDSWorld, steps=(), seed=999)
+        mw.re_gen_passthrough = {NSMBDSWorld.game: slot}
+        for step in gen_steps:
+            call_all(mw, step)
+        names = {loc.name for loc in mw.get_locations(1) if loc.name.startswith("Minigame - ")}
+        self.assertEqual(len(names), 54)
+        self.assertIn(MINIGAMES[0].location_name("entry"), names)
+        self.assertEqual(mw.worlds[1].fill_slot_data()["minigame_task_targets"]["wanted"]["performance"], 99)
+
+    def test_tracker_rejects_removed_minigame_protocol(self):
+        original = setup_multiworld(NSMBDSWorld, seed=123, options={"minigames": True})
+        slot = original.worlds[1].fill_slot_data()
+        slot["minigame_protocol_version"] = 1
+        mw = setup_multiworld(NSMBDSWorld, steps=(), seed=999)
+        mw.re_gen_passthrough = {NSMBDSWorld.game: slot}
+        with self.assertRaisesRegex(ValueError, "Unsupported Minigame protocol"):
+            call_all(mw, "generate_early")
 
 
 class TestTaskClient(IsolatedAsyncioTestCase):
@@ -175,18 +176,19 @@ class TestTaskClient(IsolatedAsyncioTestCase):
         ctx.slot_data["minigame_passes"] = False
         ctx.items_received = []
         self.recovered(client)
-        struct.pack_into("<I", block, 16, 3)
+        entry = checks_for_game(MINIGAMES[0], ctx.slot_data)[0]
+        struct.pack_into("<I", block, 16, entry.target)
 
         game = next(game for game in build_minigame_snapshot(ctx).games if game.key == "lakitu_launch")
         self.assertEqual(game.access, "Unlocked")
-        self.assertEqual(tuple(check.state for check in game.medals), ("open", "open", "open"))
+        self.assertEqual(tuple(check.state for check in game.checks), ("open", "open", "open"))
 
         writer = await self.poll(client, ctx, block)
         self.assertIn((MINIGAME_CONTROL + 12, [255, 255, 3, 0], "Main RAM"), writer.await_args.args[1])
         location = LOCATION_TABLE[MINIGAMES[0].location_name("entry")]
         self.assertEqual(client._sent_locations, {location})
         game = next(game for game in build_minigame_snapshot(ctx).games if game.key == "lakitu_launch")
-        self.assertEqual(game.medals[0].state, "submitted")
+        self.assertEqual(game.checks[0].state, "submitted")
 
     def session(self, client, value="cd" * 16, saved=None):
         with patch("Utils.persistent_load", return_value=saved or {}):
@@ -295,7 +297,7 @@ class TestTaskClient(IsolatedAsyncioTestCase):
         client.minigame_totals[12] = 3
         game = next(g for g in build_minigame_snapshot(ctx).games if g.key == "picture_poker")
         self.assertEqual(game.best, "No result yet")
-        self.assertTrue(all(check.state != "earned" for check in game.medals))
+        self.assertTrue(all(check.state != "earned" for check in game.checks))
         self.session(client)
         client.minigame_bests[12] = 3
         client.minigame_totals[12] = 3
@@ -304,7 +306,7 @@ class TestTaskClient(IsolatedAsyncioTestCase):
         self.recovered(client)
         game = next(g for g in build_minigame_snapshot(ctx).games if g.key == "picture_poker")
         self.assertEqual(game.best, "3 hands")
-        self.assertEqual(game.medals[0].state, "earned")
+        self.assertEqual(game.checks[0].state, "earned")
 
     async def test_recovery_barrier_then_every_game_sends_only_selected_types_once(self):
         client, ctx, block = self.fixture()
@@ -389,14 +391,14 @@ class TestTaskClient(IsolatedAsyncioTestCase):
         self.assertEqual(len(client._sent_locations), 5)
         self.assertFalse(any(client.minigame_bests))
         race = checks_for_game(MINIGAMES[4], ctx.slot_data)[0]
-        self.assertFalse(race.earned(900, 2))
-        self.assertTrue(race.earned(0, 3))
+        self.assertFalse(race.earned(900, race.target - 1))
+        self.assertTrue(race.earned(0, race.target))
         snapshot = build_minigame_snapshot(ctx)
         self.assertEqual(snapshot.total, 18)
         game = next(g for g in snapshot.games if g.key == "snowball_slalom")
-        self.assertEqual(tuple(m.name for m in game.medals), ("Entry", "Performance", "Collection"))
-        self.assertIn("3 / 3 finishes total", game.medals[2].goal)
-        self.assertEqual(game.medals[0].state, "inactive")
+        self.assertEqual(tuple(m.name for m in game.checks), ("Entry", "Performance", "Collection"))
+        self.assertEqual(game.checks[2].goal, f"{race.target} / {race.target} finishes total")
+        self.assertEqual(game.checks[0].state, "inactive")
 
     def test_frozen_profile_rejects_malformed_data_and_validates_boundaries(self):
         _client, ctx, _block = self.fixture()
