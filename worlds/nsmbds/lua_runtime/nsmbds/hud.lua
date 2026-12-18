@@ -301,7 +301,7 @@ function state.notification_state.text(notification)
     return "BONUS RECEIVED", "", "green"
 end
 
-local function notification_client_scale()
+local function notification_client_viewport()
     if not client or not client.screenwidth or not client.screenheight
         or not client.bufferwidth or not client.bufferheight then return nil end
     local ok_width, screen_width = pcall(client.screenwidth)
@@ -313,13 +313,15 @@ local function notification_client_scale()
         or type(buffer_width) ~= "number" or type(buffer_height) ~= "number"
         or buffer_width <= 0 or buffer_height <= 0 then return nil end
 
-    local scale_x = screen_width / buffer_width
-    local scale_y = screen_height / buffer_height
-    -- Letterboxing and aspect correction need offsets that these APIs do not
-    -- expose; use the emucore atlas when scaling is not uniform.
-    if scale_x < 1.5 or math.abs(scale_x - scale_y)
-        > math.max(scale_x, scale_y) * 0.04 then return nil end
-    return scale_x, scale_y
+    -- BizHawk's border APIs transform a touchscreen coordinate for NDS, so
+    -- they can point into the combined image instead of at its outer edge.
+    local scale = math.min(screen_width / buffer_width, screen_height / buffer_height)
+    if scale < 1.5 then return nil end
+    local width = math.floor(buffer_width * scale + 0.5)
+    local height = math.floor(buffer_height * scale + 0.5)
+    local left = math.floor((screen_width - width) / 2)
+    local top = math.floor((screen_height - height) / 2)
+    return width / buffer_width, height / buffer_height, left, top
 end
 
 function state.notification_state.draw()
@@ -360,9 +362,9 @@ function state.notification_state.draw()
     -- Filler details need more room than the compact Trap status.
     local hud_screens, geometry = get_hud_screens()
     local layout = geometry and geometry.layout or "Natural"
-    local client_scale_x, client_scale_y = nil, nil
+    local client_scale_x, client_scale_y, client_left, client_top
     if popup_cached_sprite ~= nil and gui.drawImageRegion and gui.clearGraphics then
-        client_scale_x, client_scale_y = notification_client_scale()
+        client_scale_x, client_scale_y, client_left, client_top = notification_client_viewport()
     end
     for _, screen in ipairs(hud_screens) do
         local scale = screen.duplicate and 1.20 or (layout == "Horizontal" and 0.85 or 1)
@@ -394,8 +396,8 @@ function state.notification_state.draw()
                     column * (source_width + 2 * source_gutter) + source_gutter,
                     row * (source_height + 2 * source_gutter) + source_gutter,
                     source_width, source_height,
-                    math.floor(x1 * client_scale_x + 0.5),
-                    math.floor(y1 * client_scale_y + 0.5),
+                    client_left + math.floor(x1 * client_scale_x + 0.5),
+                    client_top + math.floor(y1 * client_scale_y + 0.5),
                     math.floor(width * client_scale_x + 0.5),
                     math.floor(height * client_scale_y + 0.5), "client")
                 popup_client_surface_used = true
@@ -440,10 +442,10 @@ function state.notification_state.draw()
                 or color
             if client_scale_x then
                 gui.drawBox(
-                    math.floor(bar_x1 * client_scale_x + 0.5),
-                    math.floor(bar_y * client_scale_y + 0.5),
-                    math.floor((bar_x1 + fill_width + 1) * client_scale_x + 0.5) - 1,
-                    math.floor((bar_y + 1) * client_scale_y + 0.5) - 1,
+                    client_left + math.floor(bar_x1 * client_scale_x + 0.5),
+                    client_top + math.floor(bar_y * client_scale_y + 0.5),
+                    client_left + math.floor((bar_x1 + fill_width + 1) * client_scale_x + 0.5) - 1,
+                    client_top + math.floor((bar_y + 1) * client_scale_y + 0.5) - 1,
                     fill_color, fill_color, "client")
             else
                 gui.drawBox(bar_x1, bar_y, bar_x1 + fill_width, bar_y,
@@ -543,9 +545,9 @@ function M.draw_trap_status_hud()
 
     local sprite_index = trap_status_sprites[title .. "\t" .. color]
     local sprite_drawn = sprite_index ~= nil and gui.drawImageRegion ~= nil
-    local client_scale_x, client_scale_y = nil, nil
+    local client_scale_x, client_scale_y, client_left, client_top
     if sprite_drawn and gui.clearGraphics then
-        client_scale_x, client_scale_y = notification_client_scale()
+        client_scale_x, client_scale_y, client_left, client_top = notification_client_viewport()
     end
 
     for _, screen in ipairs(get_hud_screens()) do
@@ -576,8 +578,8 @@ function M.draw_trap_status_hud()
                     column * (source_width + 2 * gutter) + gutter,
                     row * (source_height + 2 * gutter) + gutter,
                     source_width, source_height,
-                    math.floor(x1 * client_scale_x + 0.5),
-                    math.floor(y1 * client_scale_y + 0.5),
+                    client_left + math.floor(x1 * client_scale_x + 0.5),
+                    client_top + math.floor(y1 * client_scale_y + 0.5),
                     math.floor(width * client_scale_x + 0.5),
                     math.floor(height * client_scale_y + 0.5), "client")
                 popup_client_surface_used = true
@@ -614,12 +616,12 @@ function M.draw_trap_status_hud()
             local bar_color = sprite_drawn and NOTIFICATION_POPUP_BAR_COLORS[color]
                 or color
             if client_scale_x then
-                local client_x1 = math.floor(bar_x1 * client_scale_x + 0.5)
-                local client_y1 = math.floor(bar_y * client_scale_y + 0.5)
-                local client_y2 = math.floor((bar_y + 1) * client_scale_y + 0.5) - 1
+                local client_x1 = client_left + math.floor(bar_x1 * client_scale_x + 0.5)
+                local client_y1 = client_top + math.floor(bar_y * client_scale_y + 0.5)
+                local client_y2 = client_top + math.floor((bar_y + 1) * client_scale_y + 0.5) - 1
                 if fill_width > 0 then
                     gui.drawBox(client_x1, client_y1,
-                        math.floor((bar_x1 + fill_width + 1) * client_scale_x + 0.5) - 1,
+                        client_left + math.floor((bar_x1 + fill_width + 1) * client_scale_x + 0.5) - 1,
                         client_y2, bar_color, bar_color, "client")
                 end
             else
