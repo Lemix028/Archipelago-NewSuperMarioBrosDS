@@ -221,11 +221,18 @@ class MinigameMixin:
             and score_claim >= self._minigame_claims["score"]
             and card_claim >= self._minigame_claims["card"]
         )
+        progress_changes = []
         for i in goals:
+            previous_best = self.minigame_bests[i]
+            previous_total = self.minigame_totals[i]
             if session_matches:
                 self._merge_task_progress(f"best_{i}", quality(i, native[i]))
             if fresh:
                 self._merge_task_progress(f"total_{i}", totals[i])
+            best = self.minigame_bests[i]
+            total = self.minigame_totals[i]
+            if best != previous_best or total != previous_total:
+                progress_changes.append((MINIGAMES[i], best, best != previous_best, total, total - previous_total))
         if session_matches and self._minigame_storage_ready:
             # A disconnected replay may build a larger counter from old event
             # IDs. Ignore that branch until counters/claims have been restored.
@@ -248,6 +255,15 @@ class MinigameMixin:
                 self.minigame_status = "Saving results failed - checks paused"
                 raise
             self._minigame_journal_dirty = False
+        for game, best, best_changed, total, increase in progress_changes:
+            logger.info(
+                "Minigame progress: %s | %s: %s | Collection: %s (+%s)",
+                game.name,
+                "New best" if best_changed else "Best",
+                format_result(game, best) if best else "none",
+                f"{total:,}",
+                f"{increase:,}",
+            )
         if not self._minigame_storage_ready:
             self.minigame_status = "Syncing saved progress" if history_ready else "Waiting for item history"
             return active
@@ -320,12 +336,13 @@ class MinigameMixin:
             await ctx.send_msgs(updates)
             for update in updates:
                 self._minigame_storage_sent[update["key"]] = update["operations"][0]["value"]
-        checks = []
+        checks = {}
         for i, game_goals in goals.items():
             if not unlock & (1 << i):
                 continue
+            game = MINIGAMES[i]
             for goal in game_goals:
-                name = check_location_name(MINIGAMES[i], goal)
+                name = check_location_name(game, goal)
                 loc = LOCATION_TABLE[name]
                 if (
                     goal.earned(self.minigame_bests[i], self.minigame_totals[i])
@@ -333,11 +350,13 @@ class MinigameMixin:
                     and loc not in getattr(ctx, "checked_locations", ())
                     and self._is_location_active(ctx, name, loc)
                 ):
-                    checks.append(loc)
-        if checks and await self._send_location_checks(ctx, checks):
+                    checks[loc] = name
+        if checks and await self._send_location_checks(ctx, list(checks)):
             self._sent_locations.update(checks)
             self._observed_locations.update(checks)
             logger.info("Minigames: %d new check(s).", len(checks))
+            for loc, name in checks.items():
+                logger.info("Minigame check sent: %s (ID %d)", name, loc)
         return active
 
     def _initialize_minigames(self):
