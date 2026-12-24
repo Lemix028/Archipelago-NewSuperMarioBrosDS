@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 import re
 import struct
-from typing import Any, Mapping
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from ..data.music import (
     BAH_SEQUENCE_IDS,
@@ -26,6 +27,8 @@ from .level_randomization import (
     _overlay_entry_offset,
     decompress_code_overlay,
 )
+from .map_music_hook import patch_map_music_loader
+from .music_archive import StageMusicArchive
 
 
 WORLD_MAP_MUSIC_TABLE_OFFSET = 0x1A22C
@@ -93,7 +96,9 @@ def _nitrofs_paths(rom: bytes) -> dict[str, int]:
     return paths
 
 
-def patch_course_music_data(course_data: bytes, replacement_sequence_id: int) -> tuple[bytes, int]:
+def patch_course_music_data(
+    course_data: bytes, replacement_sequence_id: int, resolve_sequence: Callable[[int, int], int],
+) -> tuple[bytes, int]:
     """Replace compatible BGM bytes in block 7 views without changing file size."""
     if replacement_sequence_id not in SAFE_MIXED_LEVEL_SEQUENCE_IDS:
         raise ValueError(f"Sequence {replacement_sequence_id} is not safe for levels.")
@@ -112,7 +117,7 @@ def patch_course_music_data(course_data: bytes, replacement_sequence_id: int) ->
             and (patched[music_offset] in BAH_SEQUENCE_IDS)
             == (replacement_sequence_id in BAH_SEQUENCE_IDS)
         ):
-            patched[music_offset] = replacement_sequence_id
+            patched[music_offset] = resolve_sequence(patched[music_offset], replacement_sequence_id)
             replaced += 1
     return bytes(patched), replaced
 
@@ -128,6 +133,16 @@ def _patch_level_music(rom: bytes, mapping: Mapping[str, int]) -> bytes:
 
     patched = bytearray(rom)
     file_count = fat_size // 8
+    sound_file_id = paths.get("sound_data.sdat", file_count)
+    if sound_file_id >= file_count:
+        raise ValueError("Seed ROM has no sound_data.sdat file in its FAT.")
+    sound_entry = fat_offset + sound_file_id * 8
+    sound_start, sound_end = struct.unpack_from("<II", rom, sound_entry)
+    if not 0 <= sound_start < sound_end <= len(rom):
+        raise ValueError("Seed ROM has an invalid sound_data.sdat FAT allocation.")
+    sound_data = rom[sound_start:sound_end]
+    # 38 is referenced by a retail course even though its SDAT slot is empty.
+    archive = StageMusicArchive(sound_data, {38})
     for level_name, replacement in mapping.items():
         context = LEVEL_CONTEXT_BY_NAME[level_name]
         files = sorted(course_files.get(context.course_prefix, ()))
@@ -141,12 +156,15 @@ def _patch_level_music(rom: bytes, mapping: Mapping[str, int]) -> bytes:
             if not 0 <= file_start <= file_end <= len(patched):
                 raise ValueError(f"Course data for {level_name} has an invalid FAT allocation.")
             course, area_replaced = patch_course_music_data(
-                bytes(patched[file_start:file_end]), replacement
+                bytes(patched[file_start:file_end]), replacement, archive.level_sequence,
             )
             patched[file_start:file_end] = course
             replaced += area_replaced
         if not replaced:
             raise ValueError(f"No safe level-music views were found for {level_name}.")
+    new_sound_data = archive.save()
+    if new_sound_data is not sound_data:
+        _replace_fat_file(patched, fat_offset, fat_size, sound_entry, new_sound_data)
     return bytes(patched)
 
 
@@ -193,25 +211,30 @@ def _patch_world_map_music(rom: bytes, mapping: Mapping[str, int]) -> bytes:
     if len(overlay) != ram_size:
         raise ValueError(f"Overlay 8 expands to {len(overlay)} bytes; expected {ram_size}.")
     overlay = patch_world_map_music_overlay(overlay, mapping)
+    if SAFE_LEVEL_SEQUENCE_IDS.intersection(mapping.values()):
+        overlay = patch_map_music_loader(overlay, ram_address)
 
     patched = bytearray(rom)
-    if file_end - file_start == len(overlay):
-        patched[file_start:file_end] = overlay
-    else:
-        file_ranges = [
-            struct.unpack_from("<II", rom, entry)
-            for entry in range(fat_offset, fat_offset + fat_size, 8)
-        ]
-        if any(start > end or end > len(rom) for start, end in file_ranges):
-            raise ValueError("Seed ROM has an invalid NitroFS file allocation.")
-        new_start = (max(end for _start, end in file_ranges) + 3) & ~3
-        new_end = new_start + len(overlay)
-        if new_end > PATCH_MARKER_ROM_OFFSET:
-            raise ValueError("Decompressed Overlay 8 does not fit before the patch marker.")
-        patched[new_start:new_end] = overlay
-        struct.pack_into("<II", patched, fat_entry, new_start, new_end)
+    _replace_fat_file(patched, fat_offset, fat_size, fat_entry, overlay)
     struct.pack_into("<I", patched, overlay_entry + 0x1C, 0)
     return bytes(patched)
+
+
+def _replace_fat_file(rom: bytearray, fat_offset: int, fat_size: int, entry: int, data: bytes) -> None:
+    start, end = struct.unpack_from("<II", rom, entry)
+    if end - start != len(data):
+        ranges = [
+            struct.unpack_from("<II", rom, offset)
+            for offset in range(fat_offset, fat_offset + fat_size, 8)
+        ]
+        if any(start > end or end > len(rom) for start, end in ranges):
+            raise ValueError("Seed ROM has an invalid NitroFS file allocation.")
+        start = (max(end for _, end in ranges) + 31) & ~31
+        end = start + len(data)
+        if end > min(PATCH_MARKER_ROM_OFFSET, len(rom)):
+            raise ValueError("Randomized music data does not fit before the patch marker.")
+        struct.pack_into("<II", rom, entry, start, end)
+    rom[start:end] = data
 
 
 def patch_music_randomization(rom: bytes, slot_data: Mapping[str, Any]) -> bytes:

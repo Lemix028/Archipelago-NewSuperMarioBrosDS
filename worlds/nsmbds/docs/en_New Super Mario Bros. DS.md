@@ -392,8 +392,8 @@ world maps separately, or mix both groups. Mixed music can place a world-map
 track in a level or a level track on a world map.
 
 Music choices stay consistent for the seed. Boss music, ambience, jingles,
-menus, minigames, and Power-Up themes are unchanged. Level music retains the
-BAH cues that enemies react to.
+menus, minigames, and Power-Up themes are unchanged. Enemies still react to
+the BAH cues at the original times for each area.
 
 ## Other
 

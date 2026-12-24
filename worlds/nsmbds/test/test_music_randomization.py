@@ -27,12 +27,21 @@ from ..data.music import (
     generate_music_mapping,
     validate_music_mapping,
 )
+from ..rom.map_music_hook import patch_map_music_loader
 from ..rom.music import (
     WORLD_MAP_MUSIC_TABLE_OFFSET,
     patch_course_music_data,
     patch_music_randomization,
     patch_world_map_music_overlay,
 )
+from ..rom.music_sequence import combine_music_sequences, has_music_events, read_music_sequence
+
+
+def _sequence(commands: bytes) -> bytes:
+    return struct.pack(
+        "<4sHHIHH4sII", b"SSEQ", 0xFEFF, 0x100, len(commands) + 28,
+        16, 1, b"DATA", len(commands) + 12, 28,
+    ) + commands
 
 
 class TestMusicMapping(TestCase):
@@ -126,7 +135,7 @@ class TestMusicRomPatching(TestCase):
         course[122] = 26
         course[138] = 15
         course[154] = 80
-        patched, count = patch_course_music_data(bytes(course), 6)
+        patched, count = patch_course_music_data(bytes(course), 6, lambda _source, target: target)
         self.assertEqual(count, 1)
         self.assertEqual(patched[122], 6)
         self.assertEqual(patched[138], 15)
@@ -139,10 +148,17 @@ class TestMusicRomPatching(TestCase):
         course[122] = 6   # Desert has music events.
         course[138] = 10  # Bonus Room has none.
         course[154] = 9   # Underground has music events.
-        patched, count = patch_course_music_data(bytes(course), 24)
+        calls = []
+
+        def resolve(source: int, target: int) -> int:
+            calls.append((source, target))
+            return {6: 35, 9: 36, 10: 16}[source]
+
+        patched, count = patch_course_music_data(bytes(course), 24, resolve)
         self.assertEqual(count, 2)
-        self.assertEqual((patched[122], patched[138], patched[154]), (24, 10, 24))
-        patched, count = patch_course_music_data(bytes(course), 16)
+        self.assertEqual((patched[122], patched[138], patched[154]), (35, 10, 36))
+        self.assertEqual(calls, [(6, 24), (9, 24)])
+        patched, count = patch_course_music_data(bytes(course), 16, resolve)
         self.assertEqual(count, 1)
         self.assertEqual((patched[122], patched[138], patched[154]), (6, 16, 9))
 
@@ -162,13 +178,49 @@ class TestMusicRomPatching(TestCase):
         self.assertEqual(values[8:], (29, 112))
         self.assertEqual(len(patched), len(overlay))
 
+    def test_map_loader_redirects_both_loading_and_playback(self) -> None:
+        ram = 0x020CC2E0
+        overlay = bytearray(0x22060)
+        load_call = 0x020D02EC - ram
+        play_call = 0x020D6AAC - ram
+        struct.pack_into("<I", overlay, load_call, 0xEBFD0641)
+        struct.pack_into("<I", overlay, play_call, 0xEBFCECF2)
+        patched = patch_map_music_loader(bytes(overlay), ram)
+        self.assertEqual(len(patched), len(overlay))
+        self.assertEqual(struct.unpack_from("<I", patched, load_call)[0], 0xEB007683)
+        self.assertEqual(struct.unpack_from("<I", patched, play_call)[0], 0xEB005C9E)
+
     def test_bounds_are_rejected(self) -> None:
         course = bytearray(112)
         struct.pack_into("<II", course, 7 * 8, 112, 16)
         with self.assertRaisesRegex(ValueError, "invalid view block"):
-            patch_course_music_data(bytes(course), 6)
+            patch_course_music_data(bytes(course), 6, lambda _source, target: target)
         with self.assertRaisesRegex(ValueError, "too short"):
             patch_world_map_music_overlay(b"", {
                 context.name: context.original_sequence_id
                 for context in WORLD_MAP_MUSIC_CONTEXTS
             })
+
+
+class TestMusicSequence(TestCase):
+    def test_original_cue_ticks_and_loop_survive_tempo_change(self) -> None:
+        original = read_music_sequence(_sequence(bytes.fromhex(
+            "e1 42 00 80 04 e1 6e 00 b0 02 01 00 80 07 b0 02 01 00 80 03 94 08 00 00"
+        )))
+        replacement = read_music_sequence(_sequence(bytes.fromhex(
+            "e1 a0 00 c7 00 81 01 3c 64 08 b0 01 01 00 80 10 94 05 00 00"
+        )))
+        tracks = read_music_sequence(combine_music_sequences(original, replacement, keep_cues=True))
+        self.assertEqual(tracks[0], original[0])
+        self.assertFalse(has_music_events(tracks[1:]))
+        self.assertIn(b"\x3c\x64", [event.command for event in tracks[1].events])
+
+    def test_music_cannot_introduce_cues_to_a_cueless_view(self) -> None:
+        original = read_music_sequence(_sequence(bytes.fromhex("e1 78 00 80 10 ff")))
+        replacement = read_music_sequence(_sequence(bytes.fromhex(
+            "e1 a0 00 c7 00 3c 64 08 b0 02 01 00 80 10 94 05 00 00"
+        )))
+        tracks = read_music_sequence(combine_music_sequences(original, replacement, keep_cues=False))
+        self.assertFalse(has_music_events(tracks))
+        self.assertEqual(tracks[0].events[0], replacement[0].events[0])
+        self.assertEqual(tracks[1].events[0], replacement[0].events[1])

@@ -1,6 +1,6 @@
 """Central version metadata for the NSMBDS APWorld release."""
 
-APWORLD_VERSION = "0.6.0"
+APWORLD_VERSION = "0.6.1"
 RELEASE_CHANNEL = "unstable"
 
 

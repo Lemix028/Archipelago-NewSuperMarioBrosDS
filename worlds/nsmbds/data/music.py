@@ -17,9 +17,8 @@ MUSIC_RANDOMIZATION_LEVELS_AND_WORLD_MAPS = 2
 MUSIC_RANDOMIZATION_MIXED_LEVELS_AND_WORLD_MAPS = 3
 MUSIC_MAPPING_VERSION = 2
 
-# These sequences contain the NSMBDS music-event command B0 02 01 00 80.
-# Verified against the USA A2DE sound_data.sdat. Enemies such as the
-# Blockhoppers in 2-5 use these events to jump.
+# Music mapping v2 groups tracks using this original list. The ROM patch
+# reads the actual sequence variables, including those in the underwater theme.
 BAH_SEQUENCE_IDS = frozenset({6, 9, 12, 14, 24, 26, 100, 101, 102, 103, 104, 106, 107})
 
 
@@ -222,7 +221,7 @@ def balanced_music_assignment(
 def _assign_compatible_level_music(
     rng: Random, tracks: Sequence[MusicTrack],
 ) -> dict[str, int]:
-    """Keep the presence of music events in each level's primary theme."""
+    """Keep seed assignments stable within the version-two music pools."""
     result: dict[str, int] = {}
     for has_bah in (True, False):
         contexts = tuple(
