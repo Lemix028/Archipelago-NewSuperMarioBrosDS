@@ -6,6 +6,6 @@
 local M = {}
 
 M.VERSION = "0.6.1"
-M.VERSION_LABEL = "v0.6.1-unstable"
+M.VERSION_LABEL = "v0.6.1"
 
 return M

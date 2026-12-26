@@ -1,7 +1,7 @@
 """Central version metadata for the NSMBDS APWorld release."""
 
 APWORLD_VERSION = "0.6.1"
-RELEASE_CHANNEL = "unstable"
+RELEASE_CHANNEL = "stable"
 
 
 def format_display_version(apworld_version: str, release_channel: str) -> str:
