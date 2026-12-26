@@ -360,6 +360,15 @@ class TowerCastleKeys(Toggle):
     display_name = "Tower & Castle Keys"
     default = 1
 
+
+class FastStart(Toggle):
+    """Start with the Grassland Tower Key when Tower & Castle Keys are enabled.
+
+    This opens World 1-Tower instantly and gives you more checks at the start.
+    """
+    display_name = "Fast Start"
+
+
 class LicenseMiniMushroom(Toggle):
     """
     Include Mini Mushroom Permit in the item pool and logic.
@@ -772,6 +781,7 @@ class NSMBDSOptions(PerGameCommonOptions):
     star_coin_gate_gap:                   StarCoinGateGap
     star_coin_tracking:                   StarCoinTracking
     tower_castle_keys:                    TowerCastleKeys
+    fast_start:                           FastStart
     license_mini_mushroom:               LicenseMiniMushroom
     license_blue_shell:                  LicenseBlueShell
     license_mega_mushroom:               LicenseMegaMushroom
@@ -826,6 +836,7 @@ NSMBDS_OPTION_GROUPS = [
         StarCoinGateGap,
         StarCoinTracking,
         TowerCastleKeys,
+        FastStart,
         SecretExitShortcutLogic,
         SecretExitWorldUnlockLogic,
         CannonRouteLogic,

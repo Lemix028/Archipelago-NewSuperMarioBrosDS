@@ -131,6 +131,9 @@ With this option off, these routes do not need Keys.
 The route to Bowser's Castle also requires clearing the level at the
 World 8-Tower 2 entrance.
 
+With **Fast Start** (`fast_start: true`), the Grassland Tower Key starts in your
+inventory. It unlocks the World 1-Tower path.
+
 ### Star Coin signs
 
 Signs need Star Coins. **Star Coin gates always use tiers**.

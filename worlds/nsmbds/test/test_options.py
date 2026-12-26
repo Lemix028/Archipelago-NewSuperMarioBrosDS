@@ -1,6 +1,7 @@
 """Unit tests for NSMBDS YAML option combinations."""
 
 from types import SimpleNamespace
+from unittest import TestCase
 from unittest.mock import patch
 
 from BaseClasses import ItemClassification, LocationProgressType
@@ -653,6 +654,42 @@ class TestTowerCastleKeysEnabled(NSMBDSTestBase):
 
     def test_keys_stay_outside_optional_star_coin_gates(self) -> None:
         self.assertFalse(keys_behind_gates(self))
+
+
+class TestFastStart(TestCase):
+    def test_starting_key_and_item_pool(self) -> None:
+        from .. import NSMBDSWorld
+
+        key = "Grassland Tower Key"
+        for fast_start, keys_enabled, manual_start_key in (
+            (False, True, False),
+            (True, True, False),
+            (True, True, True),
+            (True, False, False),
+        ):
+            with self.subTest(fast_start=fast_start, keys_enabled=keys_enabled, manual_start_key=manual_start_key):
+                multiworld = setup_multiworld(
+                    NSMBDSWorld,
+                    steps=("generate_early", "create_regions"),
+                    seed=1337,
+                    options={"fast_start": fast_start, "tower_castle_keys": keys_enabled},
+                )
+                world = multiworld.worlds[1]
+                if manual_start_key:
+                    world.push_precollected(world.create_item(key))
+                world.create_items()
+                world.set_rules()
+
+                starts_with_key = fast_start and keys_enabled
+                self.assertEqual(multiworld.state.count(key, 1), int(starts_with_key))
+                self.assertEqual([item.name for item in multiworld.precollected_items[1]], [key] if starts_with_key else [])
+                expected_keys = [name for name in KEY_ITEM_NAMES if keys_enabled and (not starts_with_key or name != key)]
+                self.assertCountEqual([item.name for item in multiworld.itempool if item.name in KEY_ITEM_NAMES], expected_keys)
+                self.assertEqual(len(multiworld.itempool), len(multiworld.get_unfilled_locations(1)))
+                self.assertEqual(
+                    multiworld.state.can_reach_location("World 1-Tower Goal", 1),
+                    starts_with_key or not keys_enabled,
+                )
 
 
 class TestPowerupLicensesOff(NSMBDSTestBase):

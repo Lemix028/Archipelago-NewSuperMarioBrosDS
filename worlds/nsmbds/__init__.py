@@ -626,6 +626,11 @@ class NSMBDSWorld(World):
             prog_names.extend(gate.permit_item_name for gate in STAR_COIN_GATES)
         if self.options.tower_castle_keys:
             prog_names.extend(KEY_ITEM_NAMES)
+            if self.options.fast_start:
+                start_key = "Grassland Tower Key"
+                prog_names.remove(start_key)
+                if not any(item.name == start_key for item in self.multiworld.precollected_items[self.player]):
+                    self.push_precollected(self.create_item(start_key))
 
         pool = [self.create_item(name) for name in prog_names]
 
