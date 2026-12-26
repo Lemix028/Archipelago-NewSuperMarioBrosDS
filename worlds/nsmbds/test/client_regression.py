@@ -325,11 +325,47 @@ def test_kivy_hover_density_guard() -> None:
     )
 
 
+def test_kivy_windows_dpi_guard() -> None:
+    sdl2 = types.ModuleType("kivy.core.window.window_sdl2")
+
+    class FakeWatcher:
+        running = True
+
+        def start(self):
+            self.running = True
+
+        def stop(self):
+            self.running = False
+
+    class FakeWindow:
+        def _update_density_and_dpi(self):
+            self._density = self.dpi = 0.0
+
+    FakeWindow._update_density_and_dpi.__module__ = sdl2.__name__
+    sdl2.WindowSDL = FakeWindow
+    sdl2._WindowsSysDPIWatch = FakeWatcher
+    window = FakeWindow()
+    watcher = window._win_dpi_watch = FakeWatcher()
+    window._update_density_and_dpi()
+
+    ui_module._use_fixed_windows_dpi(window, sdl2)
+    fixed_update = FakeWindow._update_density_and_dpi
+    ui_module._use_fixed_windows_dpi(window, sdl2)
+    check(FakeWindow._update_density_and_dpi is fixed_update, "Windows DPI guard is installed only once")
+    check(window._win_dpi_watch is None and not watcher.running, "Guard stops the active Windows DPI watcher")
+    check((window._density, window.dpi) == (1.0, 96.0), "Guard restores the Windows DPI scale at startup")
+
+    watcher.start()
+    window._update_density_and_dpi()
+    check(not watcher.running, "Monitor changes cannot restart the Windows DPI watcher")
+    check((window._density, window.dpi) == (1.0, 96.0), "Monitor changes keep a positive Kivy scale")
+
+
 def test_tracker_gui_loads_kvui_before_kivy_density_guard() -> None:
     events = []
     expected_gui = object()
     original_import = builtins.__import__
-    original_guard = ui_module.install_kivy_hover_density_guard
+    original_guard = ui_module.install_kivy_density_guards
     original_make_gui = tracker_view_module.make_tracker_gui
 
     def tracking_import(name, *args, **kwargs):
@@ -339,12 +375,12 @@ def test_tracker_gui_loads_kvui_before_kivy_density_guard() -> None:
 
     try:
         builtins.__import__ = tracking_import
-        ui_module.install_kivy_hover_density_guard = lambda: events.append("guard")
+        ui_module.install_kivy_density_guards = lambda: events.append("guard")
         tracker_view_module.make_tracker_gui = lambda _ctx: expected_gui
         result = client_module._make_tracker_gui_after_patching(object())
     finally:
         builtins.__import__ = original_import
-        ui_module.install_kivy_hover_density_guard = original_guard
+        ui_module.install_kivy_density_guards = original_guard
         tracker_view_module.make_tracker_gui = original_make_gui
 
     check(

@@ -147,17 +147,17 @@ class NSMBDSClient(
 
     @classmethod
     def make_gui(cls, ctx: "BizHawkClientContext") -> type:
-        from .ui import install_kivy_hover_density_guard
+        from .ui import install_kivy_density_guards
         from .ui.tracker.view import make_tracker_gui
 
-        install_kivy_hover_density_guard()
+        install_kivy_density_guards()
         return make_tracker_gui(ctx)
 
     def run_gui(self, ctx: "BizHawkClientContext") -> None:
-        from .ui import install_kivy_hover_density_guard
+        from .ui import install_kivy_density_guards
         from .ui.tracker.view import make_tracker_gui
 
-        install_kivy_hover_density_guard()
+        install_kivy_density_guards()
         make_tracker_gui(ctx)
 
     def __init__(self) -> None:
@@ -982,9 +982,9 @@ def _make_tracker_gui_after_patching(_ctx):
     # Core's kvui module must configure Kivy before any direct Kivy import.
     import kvui
 
-    from .ui import install_kivy_hover_density_guard
+    from .ui import install_kivy_density_guards
 
-    install_kivy_hover_density_guard()
+    install_kivy_density_guards()
 
     from .ui.tracker.view import make_tracker_gui
 
