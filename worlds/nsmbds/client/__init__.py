@@ -84,6 +84,7 @@ MEDIUM_POLL_TICKS = 3
 SLOW_POLL_TICKS = 10
 WATCHER_SLOW_LOG_COOLDOWN_SECONDS = 5.0
 WATCHER_ISSUE_LOG_COOLDOWN_SECONDS = 30.0
+NSMBDS_ITEMS_HANDLING = 0b111
 
 
 class _IncompatibleLuaScriptError(Exception):
@@ -304,7 +305,7 @@ class NSMBDSClient(
 
         ctx.game = getattr(self, "server_game", self.game)
         ctx.server_game = getattr(self, "server_game", self.game)
-        ctx.items_handling = 0b111
+        ctx.items_handling = NSMBDS_ITEMS_HANDLING
         ctx.want_slot_data = True
         self._install_death_link_log_filter(ctx)
         if matched_location is not None:
@@ -954,8 +955,8 @@ class NSMBDSClient(
         self._native_block_configuration_ready = False
 
 
-def restrict_bizhawk_handlers_to_nsmbds() -> None:
-    """Keep this dedicated client process from selecting another NDS game."""
+def restrict_bizhawk_handlers_to_nsmbds() -> NSMBDSClient:
+    """Keep only NSMBDS handlers and return the handler for server packets."""
     from worlds._bizhawk.client import AutoBizHawkClientRegister
     global _dedicated_client_mode
 
@@ -975,6 +976,7 @@ def restrict_bizhawk_handlers_to_nsmbds() -> None:
     AutoBizHawkClientRegister.game_handlers = nsmbds_handlers
     _dedicated_client_mode = True
     logger.info("Dedicated NSMBDS client restricted BizHawk detection to the NSMBDS handler.")
+    return next(handler for handlers in nsmbds_handlers.values() for handler in handlers.values())
 
 
 def _make_tracker_gui_after_patching(_ctx):
@@ -1010,14 +1012,14 @@ def install_patch_startup_guard(bizhawk_context, configure_launch_from_args) -> 
 
 def main(*args: str) -> None:
     """Launch the NSMBDS BizHawk client GUI executable."""
-    from CommonClient import CommonContext
     from worlds._bizhawk import context as bizhawk_context
-    from worlds._bizhawk.context import AuthStatus, ConnectionStatus
+    from worlds._bizhawk.context import AuthStatus
     from MultiServer import mark_raw
     from .launcher import configure_launch_from_args
     from .diagnostics import DiagnosticState, build_diagnostic_snapshot, format_full, format_short, parse_diagnostic_mode
     from .transport import NSMBDSBizHawkContext
     from .persistence import launch_with_client_persistence
+    from .session import NSMBDSServerContext
 
     class NSMBDSCommandProcessor(bizhawk_context.BizHawkClientCommandProcessor):
         @mark_raw
@@ -1071,43 +1073,17 @@ def main(*args: str) -> None:
             self.output(format_full(snapshot) if mode == "full" else format_short(snapshot))
             return True
 
-    class NSMBDSContext(bizhawk_context.BizHawkClientContext):
+    class NSMBDSContext(NSMBDSServerContext):
         command_processor = NSMBDSCommandProcessor
 
         def __init__(self, server_address, password):
             configure_file_logging()
-            super().__init__(server_address, password)
+            super().__init__(server_address, password, network_handler)
             self.bizhawk_ctx = NSMBDSBizHawkContext()
             self.nsmbds_diagnostics = DiagnosticState()
             logger.info("NSMBDS client started; version %s; session %s.",
                         DISPLAY_VERSION, self.nsmbds_diagnostics.session_id)
             self.nsmbds_diagnostics.event("CLIENT", "started")
-
-        async def server_auth(self, password_requested: bool = False) -> None:
-            self.password_requested = password_requested
-
-            if self.bizhawk_ctx.connection_status != ConnectionStatus.CONNECTED:
-                network_logger.info("Awaiting connection to BizHawk before authenticating")
-                return
-
-            if self.client_handler is None:
-                return
-
-            if self.auth is None:
-                self.auth_status = AuthStatus.NEED_INFO
-                await self.client_handler.set_auth(self)
-                if self.auth is None:
-                    await self.get_username()
-
-            if password_requested and not self.password:
-                self.auth_status = AuthStatus.NEED_INFO
-                # The launcher replaces the core module's BizHawkClientContext
-                # name with this subclass. Its explicit super(Class, self)
-                # would therefore re-enter BizHawk's server_auth recursively.
-                await CommonContext.server_auth(self, password_requested)
-
-            await self.send_connect()
-            self.auth_status = AuthStatus.PENDING
 
         def on_package(self, cmd, args):
             if cmd == "Connected":
@@ -1124,7 +1100,7 @@ def main(*args: str) -> None:
         def observe_network(self):
             server = getattr(self, "server", None)
             socket = getattr(server, "socket", None)
-            connected = socket is not None and not getattr(socket, "closed", True)
+            connected = self.auth_status == AuthStatus.AUTHENTICATED and socket is not None and not socket.closed
             history = self.nsmbds_diagnostics.network
             if history.change(connected) and not connected:
                 network_logger.info("Archipelago connection lost.")
@@ -1179,7 +1155,7 @@ def main(*args: str) -> None:
 
     # Do not publish the expected output path until patching has succeeded.
     configure_launch_from_args(())
-    restrict_bizhawk_handlers_to_nsmbds()
+    network_handler = restrict_bizhawk_handlers_to_nsmbds()
     install_patch_startup_guard(bizhawk_context, configure_launch_from_args)
 
     # This subprocess is dedicated to NSMBDS, so replacing the generic context

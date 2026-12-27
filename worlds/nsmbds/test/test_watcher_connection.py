@@ -1,5 +1,6 @@
 """Bridge failures end a watcher pass without losing pending gameplay work."""
 
+import asyncio
 import json
 import struct
 import sys
@@ -7,12 +8,105 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, patch
 
+from CommonClient import process_server_cmd
+from NetUtils import NetworkItem, NetworkSlot, SlotType
 from worlds._bizhawk import ConnectionStatus, ConnectorError, NotConnectedError, RequestFailedError
+from worlds._bizhawk.context import AuthStatus
 from worlds.nsmbds.client import NSMBDSClient
+from worlds.nsmbds.client.session import NSMBDSServerContext
 from worlds.nsmbds.client.transport import NSMBDSBizHawkContext
 from worlds.nsmbds.data import ram_addresses as ram
 from worlds.nsmbds.items import ITEM_TABLE
 from worlds.nsmbds.locations import LOCATION_TABLE
+
+
+class TestServerWithoutBizHawk(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.handler = NSMBDSClient()
+        self.ctx = NSMBDSServerContext("ws://127.0.0.1:38281", None, self.handler)
+        self.ctx.prepare_data_package = AsyncMock()
+        self.ctx.send_msgs = AsyncMock()
+        self.open_connection()
+        self.addCleanup(self.ctx.keep_alive_task.cancel)
+
+    def open_connection(self):
+        self.ctx.server = SimpleNamespace(socket=SimpleNamespace(closed=False, close=AsyncMock()))
+
+    async def room_info(self, password=False):
+        self.ctx.server_task = asyncio.current_task()
+        await process_server_cmd(self.ctx, {
+            "cmd": "RoomInfo", "seed_name": "early-connect-test", "version": (0, 6, 8),
+            "tags": [], "games": [self.ctx.game], "password": password,
+            "hint_cost": 10, "location_check_points": 1,
+        })
+
+    async def test_login_and_item_history_before_emulator(self):
+        self.ctx.console_input = AsyncMock(side_effect=["lem", "room-password"])
+        await self.room_info(password=True)
+        self.assertEqual(self.ctx.console_input.await_count, 2)
+        connect = self.ctx.send_msgs.await_args_list[0].args[0][0]
+        self.assertEqual(connect["cmd"], "Connect")
+        self.assertEqual(connect["name"], "lem")
+        self.assertEqual(connect["password"], "room-password")
+        self.assertEqual(connect["game"], self.ctx.game)
+        self.assertEqual(connect["items_handling"], 0b111)
+        self.assertTrue(connect["slot_data"])
+        self.assertEqual(self.ctx.auth_status, AuthStatus.PENDING)
+        self.assertEqual(self.ctx.bizhawk_ctx.connection_status, ConnectionStatus.NOT_CONNECTED)
+        self.assertIsNone(self.ctx.client_handler)
+
+        slot_data = {"star_coin_gate_gap": 4}
+        with patch("Utils.persistent_load", return_value={}), patch("Utils.persistent_store"):
+            await process_server_cmd(self.ctx, {
+                "cmd": "Connected", "team": 0, "slot": 1, "slot_data": slot_data,
+                "slot_info": {"1": NetworkSlot("lem", self.ctx.game, SlotType.player)},
+                "players": [(0, 1, "lem", "lem")],
+                "missing_locations": [LOCATION_TABLE["World 1-1 Goal"]], "checked_locations": [],
+            })
+            starting_key = NetworkItem(ITEM_TABLE["Grassland Tower Key"][0], -2, 0, 1)
+            await process_server_cmd(self.ctx, {"cmd": "ReceivedItems", "index": 0, "items": [starting_key]})
+            later_item = NetworkItem(ITEM_TABLE["Fire Flower"][0], 234, 2, 0)
+            await process_server_cmd(self.ctx, {"cmd": "ReceivedItems", "index": 1, "items": [later_item]})
+
+        self.assertEqual(self.ctx.auth_status, AuthStatus.AUTHENTICATED)
+        self.assertIs(self.ctx.slot_data, slot_data)
+        self.assertEqual(self.ctx.items_received, [starting_key, later_item])
+        self.assertEqual(self.handler._items_received_index, 1)
+        self.assertEqual(self.handler._session_identity, ("early-connect-test", 0, 1))
+        self.assertEqual(self.handler._star_coin_gate_gap, 4)
+        self.assertFalse(self.handler._awaiting_item_history)
+        self.assertIsNone(self.ctx.client_handler)
+
+        with patch("worlds._bizhawk.read", AsyncMock(return_value=[ram.ROM_GAME_CODE])):
+            self.assertTrue(await self.handler.validate_rom(self.ctx))
+        self.assertEqual(self.ctx.items_received, [starting_key, later_item])
+        self.assertEqual(self.handler._items_received_index, 1)
+
+    async def test_reconnect_resets_auth_without_emulator(self):
+        self.ctx.auth_status = AuthStatus.AUTHENTICATED
+        self.ctx.username = "lem"
+        self.ctx.slot_data = {"star_coin_gate_gap": 4}
+        await self.ctx.connection_closed()
+        self.assertEqual(self.ctx.auth_status, AuthStatus.NOT_AUTHENTICATED)
+        self.assertIsNone(self.ctx.slot_data)
+
+        self.open_connection()
+        await self.room_info()
+        self.assertEqual(self.ctx.auth, "lem")
+        self.assertEqual(self.ctx.auth_status, AuthStatus.PENDING)
+
+    async def test_watcher_cannot_send_duplicate_login(self):
+        self.ctx.auth = "lem"
+        self.ctx.server_task = asyncio.current_task()
+        await asyncio.create_task(self.ctx.server_auth())
+        self.ctx.send_msgs.assert_not_awaited()
+        await self.room_info()
+        await self.ctx.server_auth()
+        connect_packets = [
+            message for call in self.ctx.send_msgs.await_args_list for message in call.args[0]
+            if message["cmd"] == "Connect"
+        ]
+        self.assertEqual(len(connect_packets), 1)
 
 
 class TestWatcherConnection(IsolatedAsyncioTestCase):

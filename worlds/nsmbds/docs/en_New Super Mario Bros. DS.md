@@ -213,8 +213,8 @@ The client command `/level` finds level entrances:
 
 | Command | Result |
 |---|---|
-| `/level W3-3` | Entrance for the original World 3-3 level. |
-| `/level World 3-3 Star Coin 3` | Entrance for that check. |
+| `/level W3-3` | Entrance for the original World 3-3 level and any unmet access rules. |
+| `/level World 3-3 Star Coin 3` | Entrance and any unmet requirements for that check. |
 | `/level world 3` | Levels on the World 3 map. |
 | `/level all` | All level entrances. |
 
