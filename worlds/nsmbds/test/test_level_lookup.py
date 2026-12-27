@@ -43,13 +43,13 @@ class TestLevelLookupCommand(TestCase):
         for query in ("World 3-3 Star Coin 3", "W3-3 Starcoin 3"):
             self.assertTrue(self.run_command(query))
             self.assertEqual(self.lines[:1], [
-                "World 3-3 Star Coin 3 -> Enter World 1-1 (loaded course: World 3-3)",
+                "World 3-3 Star Coin 3 -> Enter World 1-1 (Level: World 3-3)",
             ])
 
     def test_mini_exit_stays_at_its_physical_castle(self) -> None:
         self.assertTrue(self.run_command("World 2-Castle Secret Exit"))
         self.assertEqual(self.lines[:1], [
-            "World 2-Castle Secret Exit -> Enter World 2-Castle (loaded course: World 3-Castle)",
+            "World 2-Castle Secret Exit -> Enter World 2-Castle (Level: World 3-Castle)",
         ])
 
     def test_all_and_world_lists_follow_physical_slots(self) -> None:

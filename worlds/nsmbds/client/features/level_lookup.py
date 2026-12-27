@@ -109,7 +109,7 @@ def level_command(ctx: Any, output: Callable[[str], None], query: str = "") -> b
     for entry in matches:
         exact_check = next((name for name in entry.check_names if _normalize(name) == search), None)
         if exact_check:
-            output(f"{exact_check} -> Enter {entry.map_slot} (loaded course: {entry.content_name})")
+            output(f"{exact_check} -> Enter {entry.map_slot} (Level: {entry.content_name})")
         else:
             output(f"{entry.content_name} -> Enter {entry.map_slot} "
                    f"({entry.progress.checked}/{entry.progress.total} checks)")
