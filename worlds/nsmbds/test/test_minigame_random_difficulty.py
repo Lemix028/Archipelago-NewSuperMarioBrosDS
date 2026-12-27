@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+from Options import OptionError
 from yaml import safe_load
 
 from test.general import gen_steps, setup_multiworld
@@ -70,11 +71,21 @@ class TestMinigameDifficultyPools(TestCase):
                 generate_minigame_difficulties({**RANDOM_OPTIONS, "minigame_difficulty_pool": pool}, "123", 1)
         with self.assertRaisesRegex(ValueError, "requires frozen per-game difficulties"):
             freeze_task_targets(RANDOM_OPTIONS)
-        with self.assertRaisesRegex(ValueError, "at least one difficulty"):
+        with self.assertRaisesRegex(OptionError, "at least one difficulty"):
             setup_multiworld(NSMBDSWorld, options={**RANDOM_OPTIONS, "minigame_difficulty_pool": []})
         disabled = setup_multiworld(NSMBDSWorld, options={**RANDOM_OPTIONS, "minigames": False,
                                                         "minigame_difficulty_pool": []})
         self.assertFalse(disabled.worlds[1].fill_slot_data()["minigame_difficulties"])
+
+    def test_empty_minigame_selection_and_checks_are_option_errors_only_when_enabled(self):
+        for field in ("minigame_selection", "minigame_checks"):
+            with self.subTest(field=field):
+                with self.assertRaises(OptionError):
+                    setup_multiworld(NSMBDSWorld, options={**RANDOM_OPTIONS, field: []})
+                disabled = setup_multiworld(
+                    NSMBDSWorld, options={**RANDOM_OPTIONS, "minigames": False, field: []}
+                )
+                self.assertFalse(disabled.worlds[1].minigame_difficulties)
 
 
 class TestRandomMinigameGeneration(TestCase):

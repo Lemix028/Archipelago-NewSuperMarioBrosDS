@@ -7,10 +7,10 @@ import os
 from typing import Any, ClassVar, TextIO
 
 from BaseClasses import Item, ItemClassification, Location, LocationProgressType, MultiWorld, Region
+from Options import OptionError
 from settings import get_settings
 from worlds.AutoWorld import World
 from worlds.LauncherComponents import Component, SuffixIdentifier, Type, components, launch_subprocess
-from Options import OptionError
 
 from .client import NSMBDSClient  # Imported to register the BizHawk handler.
 from .data.logic_data import (
@@ -201,7 +201,7 @@ class NSMBDSWorld(World):
             if not self.options.minigame_checks.value:
                 raise OptionError("Select at least one Minigame Check (entry, performance, collection), or disable Minigames.")
             if (self.options.minigame_difficulty.current_key == "randomized"
-                and not self.options.minigame_difficulty_pool.value):
+                    and not self.options.minigame_difficulty_pool.value):
                 raise OptionError("Select at least one difficulty in Minigame Difficulty Pool for randomized mode.")
         if self.options.minigames and not selected_minigames(self.options):
             raise ValueError("Enable at least one game in Minigame Selection, or disable Minigames.")
@@ -643,10 +643,10 @@ class NSMBDSWorld(World):
 
         pool = [self.create_item(name) for name in prog_names]
 
-        # All 240 checks still contribute one Star Coin item. The first 160
-        # cover every vanilla sign purchase; a higher Coin goal raises that
-        # progression floor. Excess Coins remain useful currency without
-        # causing Progression Balancing to pull the entire currency pool early.
+        # All 240 checks still contribute one Star Coin item. The gate budget
+        # covers every sign purchase (160 at the default gap). A higher goal
+        # raises the progression floor, but only the gate-budget coins need
+        # to stay outside gated stages. All progression coins skip balancing.
         star_coin_count = len(self._star_coin_location_names)
         goal = _val(self.options.goal)
         goal_coin_target = (
@@ -654,20 +654,21 @@ class NSMBDSWorld(World):
             if goal in (1, 3)
             else 0
         )
+        gate_star_coin_count = len(STAR_COIN_GATES) * self.options.star_coin_gate_gap.value
         progression_star_coin_count = min(
             star_coin_count,
-            max(len(STAR_COIN_GATES) * self.options.star_coin_gate_gap.value, goal_coin_target),
+            max(gate_star_coin_count, goal_coin_target),
         )
         star_coin_id = ITEM_TABLE["Star Coin"][0]
-        pool.extend(
-            NSMBDSItem(
+        for index in range(progression_star_coin_count):
+            coin = NSMBDSItem(
                 "Star Coin",
                 ItemClassification.progression_skip_balancing,
                 star_coin_id,
                 self.player,
             )
-            for _ in range(progression_star_coin_count)
-        )
+            coin.goal_only_star_coin = index >= gate_star_coin_count
+            pool.append(coin)
         pool.extend(
             NSMBDSItem(
                 "Star Coin",
@@ -750,21 +751,44 @@ class NSMBDSWorld(World):
     ) -> None:
         """Place items with gated-stage restrictions before unrestricted progression."""
         # Core's restrictive fill consumes progression from the end of this
-        # list. Star Coins and keys cannot be placed in Star-Coin-gated stages,
+        # list. Gate-budget Star Coins and keys cannot be placed in gated stages,
         # so give them first choice of the smaller set of valid locations.
         restricted_names = frozenset(("Star Coin", *KEY_ITEM_NAMES))
         restricted_items = [
             item
             for item in progitempool
             if item.player == self.player and item.name in restricted_names
+            and not getattr(item, "goal_only_star_coin", False)
         ]
-        if not restricted_items:
+        goal_coins = [item for item in progitempool
+                      if item.player == self.player and getattr(item, "goal_only_star_coin", False)]
+        if not (restricted_items or goal_coins):
             return
-        progitempool[:] = [
+        unrestricted_items = [
             item
             for item in progitempool
             if item.player != self.player or item.name not in restricted_names
-        ] + restricted_items
+        ]
+        if goal_coins:
+            gate_coins = [item for item in restricted_items if item.name == "Star Coin"]
+            keys = [item for item in restricted_items if item.name != "Star Coin"]
+            # Place the goal currency before unique unlocks. In minimal
+            # accessibility, an assumed full coin goal would otherwise permit
+            # the core to place an unlock without checking reachability.
+            progitempool[:] = unrestricted_items + keys + goal_coins + gate_coins
+            # Reverse fill places restrictive currency first. Prefer later checks
+            # so the initial sphere remains available for the few unique
+            # unlocks placed near the end of fill.
+            state = self.multiworld.state.copy()
+            state.sweep_for_advancements()
+
+            own_indices = [index for index, location in enumerate(fill_locations)
+                           if location.player == self.player]
+            own_locations = sorted((fill_locations[index] for index in own_indices), key=lambda loc: loc.can_reach(state))
+            for index, location in zip(own_indices, own_locations):
+                fill_locations[index] = location
+        else:
+            progitempool[:] = unrestricted_items + restricted_items
 
     def set_rules(self) -> None:
         """Apply logic rules to regions and locations."""

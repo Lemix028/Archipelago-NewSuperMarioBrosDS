@@ -235,7 +235,8 @@ def set_rules(world: NSMBDSWorld) -> None:
                 location,
                 lambda item, item_id=star_coin_item_id, keys=key_item_names: not (
                     item.advancement
-                    and (item.code == item_id or item.name in keys)
+                    and ((item.code == item_id and not getattr(item, "goal_only_star_coin", False))
+                         or item.name in keys)
                 ),
             )
 

@@ -14,6 +14,9 @@ BASE_ID = 0xE50000
 
 class NSMBDSItem(Item):
     game = "New Super Mario Bros. DS"
+    # Coins above the full gate budget are still required for high coin goals,
+    # but do not have to remain outside the stages unlocked by that budget.
+    goal_only_star_coin: bool = False
 
 
 FINAL_CASTLE_KEY_NAME = "Volcano Bowser's Castle Key"
