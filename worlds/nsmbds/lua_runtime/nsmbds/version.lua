@@ -5,7 +5,7 @@
 
 local M = {}
 
-M.VERSION = "0.6.1"
-M.VERSION_LABEL = "v0.6.1"
+M.VERSION = "0.6.2"
+M.VERSION_LABEL = "v0.6.2"
 
 return M
