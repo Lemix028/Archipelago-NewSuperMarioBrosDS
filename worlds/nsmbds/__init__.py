@@ -10,6 +10,7 @@ from BaseClasses import Item, ItemClassification, Location, LocationProgressType
 from settings import get_settings
 from worlds.AutoWorld import World
 from worlds.LauncherComponents import Component, SuffixIdentifier, Type, components, launch_subprocess
+from Options import OptionError
 
 from .client import NSMBDSClient  # Imported to register the BizHawk handler.
 from .data.logic_data import (
@@ -194,6 +195,14 @@ class NSMBDSWorld(World):
 
         self.minigame_difficulties = {}
         self._minigame_task_targets = {}
+        if self.options.minigames and not slot_data:
+            if not selected_minigames(self.options):
+                raise OptionError("Enable at least one game in Minigame Selection, or disable Minigames.")
+            if not self.options.minigame_checks.value:
+                raise OptionError("Select at least one Minigame Check (entry, performance, collection), or disable Minigames.")
+            if (self.options.minigame_difficulty.current_key == "randomized"
+                and not self.options.minigame_difficulty_pool.value):
+                raise OptionError("Select at least one difficulty in Minigame Difficulty Pool for randomized mode.")
         if self.options.minigames and not selected_minigames(self.options):
             raise ValueError("Enable at least one game in Minigame Selection, or disable Minigames.")
         if self.options.minigames:
