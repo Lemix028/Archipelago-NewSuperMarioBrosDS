@@ -11,6 +11,8 @@
 
 - Warp Cannon Access item
 - Enemy randomizer
+- Enemy Color Randomizer
+- Boss Health Randomizer
 
 ## Later / Ideas
 
